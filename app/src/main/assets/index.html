@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Autosistema Transfer</title>
+<style>
+:root{--bg:#0F1420;--card:#182033;--bd:#26314a;--tx:#e8edf7;--mut:#8b97b3;--ok:#2ecc71;--er:#ff5a5f;--wa:#f5b942;--ac:#4c8dff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif;display:flex;flex-direction:column}
+header{padding:12px 14px 8px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:17px;margin:0}
+header small{color:var(--mut)}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;background:#2a3550}
+.pill.on{background:#14532d;color:#86efac}.pill.off{background:#5b1d1d;color:#fca5a5}.pill.pa{background:#5c4410;color:#fcd34d}
+main{flex:1;overflow:auto;padding:12px 14px 20px}
+nav{display:flex;border-top:1px solid var(--bd);background:#0c111c}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:9px 2px 8px;font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;border-radius:0}
+nav button span{font-size:19px}
+nav button.a{color:var(--ac);font-weight:700}
+.tab{display:none}.tab.a{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:12px;margin:0 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd)}
+.row:last-child{border:0}
+.row>span:last-child{text-align:right}
+.ok{color:var(--ok)}.er{color:var(--er)}.wa{color:var(--wa)}.mu{color:var(--mut)}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 3px}
+input,textarea,select{width:100%;background:#0c111c;color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:10px;font:inherit}
+textarea{min-height:90px;font-family:monospace;font-size:13px}
+button{background:var(--ac);color:#fff;border:0;border-radius:9px;padding:10px 14px;font:inherit;font-weight:600;margin:6px 6px 0 0}
+button.s{background:#2a3550}button.g{background:#1f8f55}button.r{background:#c0392b}
+.big{font-size:16px;padding:13px 18px}
+.hero{text-align:center;padding:18px 10px}
+.hero .ic{font-size:40px}
+.hero .t{font-size:18px;font-weight:700;margin:4px 0}
+.cnt{display:flex;gap:8px}
+.cnt div{flex:1;text-align:center;background:#0c111c;border-radius:10px;padding:10px 4px}
+.cnt b{font-size:22px;display:block}
+.ped{border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:8px;background:#141b2c}
+.ped .h{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.ped .m{font-size:16px;font-weight:700;margin:3px 0}
+.ped .d{font-size:12px;color:var(--mut);white-space:pre-wrap;word-break:break-word;display:none;margin-top:6px}
+.ped.x .d{display:block}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;margin-right:4px}
+.tag.ok{background:#14532d;color:#86efac}.tag.er{background:#5b1d1d;color:#fca5a5}.tag.wa{background:#5c4410;color:#fcd34d}.tag.mu{background:#2a3550;color:#cbd5e1}
+.chips button{background:#2a3550;padding:6px 11px;font-size:13px;margin:0 6px 6px 0}
+.chips button.a{background:var(--ac)}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px}
+.chk input{width:auto}
+.ck{padding:6px 0;border-bottom:1px solid var(--bd);display:flex;gap:8px}
+.ck:last-child{border:0}
+ol,ul{padding-left:20px;margin:6px 0}
+li{margin:5px 0}
+.log{padding:4px 0;border-bottom:1px solid var(--bd);font-size:12.5px}
+.log b{color:var(--mut);font-weight:500;margin-right:6px}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Autosistema Transfer</h1><small id="sub">Megas Express</small></div>
+  <span id="topo" class="pill">…</span>
+</header>
+
+<main>
+<!-- ================= PAINEL ================= -->
+<section id="t-painel" class="tab a">
+  <div class="card hero">
+    <div class="ic" id="hi">⏳</div>
+    <div class="t" id="ht">A carregar…</div>
+    <div class="mu" id="hs"></div>
+    <div style="margin-top:10px">
+      <button id="bLigar" class="g big" onclick="A('iniciar');setTimeout(ref,500)">▶ Ligar</button>
+      <button id="bParar" class="r big" onclick="if(confirm('Parar? O telefone deixa de receber pedidos do bot.')){A('parar');setTimeout(ref,500)}">⏹ Parar</button>
+    </div>
+  </div>
+
+  <div class="card" id="cEmCurso" style="display:none">
+    <h2>A executar agora</h2>
+    <div class="wa" id="emCurso" style="font-size:16px;font-weight:700"></div>
+  </div>
+
+  <div class="card">
+    <h2>Hoje</h2>
+    <div class="cnt">
+      <div><b class="ok" id="nOk">0</b><small>Confirmados</small></div>
+      <div><b class="er" id="nEr">0</b><small>Falhados</small></div>
+      <div><b class="wa" id="nIn">0</b><small>Incertos</small></div>
+    </div>
+    <div id="alertas" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Último pedido</h2>
+    <div id="ult" class="mu">Ainda nenhum.</div>
+  </div>
+
+  <div class="card">
+    <h2>Telefone pronto?</h2>
+    <div id="lista"></div>
+    <div style="margin-top:6px">
+      <button class="s" onclick="A('pedirPermissoes')">Permissões</button>
+      <button class="s" onclick="A('abrirAcessibilidade')">Acessibilidade</button>
+      <button class="s" onclick="A('pedirIgnorarBateria')">Bateria</button>
+      <button class="s" onclick="A('abrirInfoApp')">Info da app</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PEDIDOS ================= -->
+<section id="t-pedidos" class="tab">
+  <div class="chips" id="filtros"></div>
+  <div id="lped"></div>
+</section>
+
+<!-- ================= TESTE ================= -->
+<section id="t-teste" class="tab">
+  <div class="card">
+    <h2>Teste manual</h2>
+    <div class="mu" style="font-size:13px">O teste usa o telemóvel para correr o USSD, mas <b>nunca fala com o bot</b>: não conta no bot, não desconta MB e não avisa o cliente. Serve só para ver se o telefone consegue executar o USSD.</div>
+    <label>Número de destino (9 dígitos)</label>
+    <input id="tn" inputmode="numeric" maxlength="12">
+    <label>MB</label>
+    <input id="tm" inputmode="numeric" value="10">
+    <label>SIM</label>
+    <select id="ts"><option value="1">SIM 1</option><option value="2">SIM 2</option></select>
+    <div class="chk"><input type="checkbox" id="te" checked><span>Ensaio (pára antes do último passo: <b>não envia megas</b>)</span></div>
+    <button class="big" onclick="testar()">🧪 Testar</button>
+    <div id="tr" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <h2>Como testar com o bot de verdade</h2>
+    <ol class="mu" style="font-size:13px">
+      <li>Faça o ensaio aqui até aparecer “Ensaio OK”.</li>
+      <li>Em <b>Definições</b>, preencha servidor, token e telefone, e no <b>Painel</b> toque em <b>Ligar</b>. Deve aparecer “Ligado ao bot”.</li>
+      <li>No bot, crie um pedido pequeno (por exemplo 10 MB) para o <b>seu próprio número</b>, como faz hoje com o telefone antigo.</li>
+      <li>A app recebe o pedido sozinha, executa, e o resultado aparece no ecrã <b>Pedidos</b>, com “Bot: avisado”.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= DEFINIÇÕES ================= -->
+<section id="t-config" class="tab">
+  <div id="cfgPin" class="card" style="display:none">
+    <h2 id="pinTitulo">PIN</h2>
+    <div class="mu" style="font-size:13px" id="pinTxt"></div>
+    <label>PIN (mínimo 4 dígitos)</label>
+    <input id="pin" type="password" inputmode="numeric" maxlength="12">
+    <button class="big" id="pinBtn" onclick="pinOk()">Continuar</button>
+    <div id="pinErr" class="er" style="margin-top:6px"></div>
+  </div>
+
+  <div id="cfgForm" style="display:none">
+    <div class="card">
+      <h2>Ligação ao bot</h2>
+      <label>Servidor (endereço do bot)</label>
+      <input id="servidor" autocapitalize="off" autocomplete="off">
+      <label>Token</label>
+      <input id="token" type="password" autocapitalize="off" autocomplete="off">
+      <label>Número deste telefone no bot</label>
+      <input id="telefone" inputmode="numeric">
+      <label>Consultar o bot a cada (segundos, 1–30)</label>
+      <input id="intervalo" inputmode="numeric">
+    </div>
+
+    <div class="card">
+      <h2>Execução do USSD (avançado)</h2>
+      <div class="mu" style="font-size:13px">Só mude isto se souber o que faz. Um erro aqui pode enviar megas para o número errado.</div>
+      <button class="s" onclick="tg('avanc')">Mostrar / esconder</button>
+      <div id="avanc" style="display:none">
+        <label>Código a marcar</label>
+        <input id="codigo" autocapitalize="off">
+        <label>Modo direto (opcional; deixe vazio no modo normal)</label>
+        <input id="codigoDireto" autocapitalize="off">
+        <label>Respostas SIM 1 (uma por linha)</label>
+        <textarea id="passosSim1"></textarea>
+        <label>Respostas SIM 2</label>
+        <textarea id="passosSim2"></textarea>
+        <label>Palavras de SUCESSO</label>
+        <textarea id="palavrasOk"></textarea>
+        <label>Palavras de ERRO</label>
+        <textarea id="palavrasErro"></textarea>
+        <label>Tempo máximo por passo (segundos)</label>
+        <input id="timeout" inputmode="numeric">
+        <label>Verificar os MB do SIM depois de enviar quantas respostas? (0 = não verificar)</label>
+        <input id="lerSaldoApos" inputmode="numeric">
+        <label>Texto que aparece antes dos MB disponíveis (opcional, ex.: Saldo)</label>
+        <input id="labelSaldo" autocapitalize="off">
+        <label>Se não conseguir ler os MB (1 = cancelar, 0 = continuar)</label>
+        <input id="exigirSaldo" inputmode="numeric">
+        <label>Tentativas se o USSD travar antes de enviar (1 a 3)</label>
+        <input id="tentativas" inputmode="numeric">
+      </div>
+    </div>
+
+    <button class="big" onclick="guardar()">💾 Guardar</button>
+    <button class="s big" onclick="A('trancar');ref()">🔒 Trancar</button>
+    <span id="gok" class="ok"></span>
+    <div style="margin-top:14px">
+      <button class="s" onclick="if(confirm('Apagar a fila de avisos por enviar ao bot?'))A('limparSaida')">Limpar fila de avisos ao bot</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= AJUDA ================= -->
+<section id="t-ajuda" class="tab">
+  <div class="card">
+    <h2>Como funciona</h2>
+    <ol style="font-size:14px">
+      <li>O cliente paga e o <b>bot</b> cria o pedido (número, MB e SIM).</li>
+      <li>Esta app pergunta ao bot, de poucos em poucos segundos, se há pedido para este telefone.</li>
+      <li>Quando há, ela marca o USSD no SIM que o bot escolheu e responde aos menus sozinha.</li>
+      <li>Lê a resposta final da operadora e <b>avisa o bot</b>: confirmado ou falhou. O bot trata do resto (cliente, MB, limites).</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Estados de um pedido</h2>
+    <div class="row"><span><span class="tag ok">Confirmado</span></span><span>A operadora confirmou. O bot foi avisado.</span></div>
+    <div class="row"><span><span class="tag er">Falhou</span></span><span>Nada saiu. O bot foi avisado e o cliente recebe a falha.</span></div>
+    <div class="row"><span><span class="tag wa">Incerto</span></span><span>A resposta não foi clara. A app <b>não avisa o bot</b>: confirme no telefone. O bot alerta o grupo admin ao fim de 3 minutos.</span></div>
+    <div class="row"><span><span class="tag wa">Em espera</span></span><span>Os MB do SIM não chegam (ou não se leram). Nada foi enviado e o pedido <b>não</b> foi marcado como falha: o grupo admin foi avisado. Use <b>.reabrir</b> quando resolver.</span></div>
+    <div class="row"><span><span class="tag mu">Teste</span></span><span>Feito no ecrã Teste. Nunca chega ao bot.</span></div>
+  </div>
+  <div class="card">
+    <h2>Regras de segurança</h2>
+    <ul style="font-size:14px">
+      <li>Nunca repete sozinha um pedido que ficou a meio.</li>
+      <li>Só procura pedidos quando está tudo pronto (permissões, SIM, acessibilidade).</li>
+      <li>A execução do USSD fica trancada com PIN.</li>
+      <li>Não ligue esta app e o MacroDroid ao mesmo tempo no mesmo telefone.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Registo técnico</h2>
+    <button class="s" onclick="tg('logbox');lerLog()">Mostrar / esconder</button>
+    <div id="logbox" style="display:none;margin-top:8px"></div>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button class="a" data-t="painel" onclick="ir('painel')"><span>🏠</span>Painel</button>
+  <button data-t="pedidos" onclick="ir('pedidos')"><span>📋</span>Pedidos</button>
+  <button data-t="teste" onclick="ir('teste')"><span>🧪</span>Teste</button>
+  <button data-t="config" onclick="ir('config')"><span>⚙️</span>Definições</button>
+  <button data-t="ajuda" onclick="ir('ajuda')"><span>❓</span>Ajuda</button>
+</nav>
+
+<script>
+var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas"];
+var tab="painel",filtro="todos",S={},carregada=false;
+function A(m){try{var a=[].slice.call(arguments,1);return Android[m].apply(Android,a)}catch(e){return ""}}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function J(s,d){try{return JSON.parse(s)}catch(e){return d}}
+function $(i){return document.getElementById(i)}
+function tg(i){var e=$(i);e.style.display=e.style.display==="none"?"block":"none"}
+function sn(b){return b?'<span class="ok">✔ sim</span>':'<span class="er">✘ não</span>'}
+
+function ir(t){
+  tab=t;
+  [].forEach.call(document.querySelectorAll(".tab"),function(e){e.classList.toggle("a",e.id==="t-"+t)});
+  [].forEach.call(document.querySelectorAll("nav button"),function(e){e.classList.toggle("a",e.dataset.t===t)});
+  ref();
+}
+
+function hoje(){var d=new Date(),p=function(n){return (n<10?"0":"")+n};return p(d.getDate())+"/"+p(d.getMonth()+1)}
+
+function tagSt(st){
+  return {ok:'<span class="tag ok">✅ Confirmado</span>',falha:'<span class="tag er">❌ Falhou</span>',incerto:'<span class="tag wa">❓ Incerto</span>',aviso:'<span class="tag wa">⚠️ Em espera (grupo avisado)</span>',meio:'<span class="tag wa">⚠️ A meio</span>',teste:'<span class="tag mu">🧪 Teste</span>'}[st]||esc(st);
+}
+function tagBot(b){
+  return {pendente:'<span class="tag wa">Bot: a avisar…</span>',entregue:'<span class="tag ok">Bot: avisado</span>',recusado:'<span class="tag er">Bot: recusou o aviso</span>',ignorado:'<span class="tag wa">Bot: não encontrou o pedido</span>',nao:'<span class="tag wa">Bot: NÃO avisado</span>',teste:'<span class="tag mu">Bot: não se aplica</span>'}[b]||"";
+}
+
+function ref(){
+  S=J(A("getStatus"),{});
+  var h=J(A("getHist"),[]);
+  desenhaTopo();
+  if(tab==="painel")painel(h);
+  if(tab==="pedidos")pedidos(h);
+  if(tab==="config")config();
+  if(tab==="teste"&&S.ultimoTeste)$("tr").textContent=S.ultimoTeste;
+  if(tab==="ajuda"&&$("logbox").style.display!=="none")lerLog();
+}
+
+function desenhaTopo(){
+  var p=$("topo");
+  if(!S.ativo){p.textContent="Parado";p.className="pill off"}
+  else if(S.problema){p.textContent="Em pausa";p.className="pill pa"}
+  else if(S.online){p.textContent="Ligado";p.className="pill on"}
+  else{p.textContent="A ligar…";p.className="pill pa"}
+}
+
+function painel(h){
+  var ic="⏳",t="",sub="";
+  if(!S.ativo){ic="⏹";t="Parado";sub="Toque em Ligar para receber pedidos do bot."}
+  else if(S.problema){ic="⏸";t="Em pausa";sub=S.problema}
+  else if(S.emCurso){ic="⚙️";t="A executar um pedido";sub="Não mexa no telefone."}
+  else if(S.online){ic="🟢";t="À espera de pedidos";sub="Ligado ao bot."}
+  else{ic="🔄";t="A ligar ao bot…";sub=S.erroRede||"Aguarde uns segundos."}
+  $("hi").textContent=ic;$("ht").textContent=t;$("hs").textContent=sub;
+  $("bLigar").style.display=S.ativo?"none":"inline-block";
+  $("bParar").style.display=S.ativo?"inline-block":"none";
+  $("cEmCurso").style.display=S.emCurso?"block":"none";
+  $("emCurso").textContent=S.emCurso||"";
+
+  var d=hoje(),ok=0,er=0,inc=0;
+  h.forEach(function(x){
+    if(x.h.indexOf(d)!==0)return;
+    if(x.st==="ok")ok++;else if(x.st==="falha")er++;else if(x.st==="incerto"||x.st==="meio"||x.st==="aviso")inc++;
+  });
+  $("nOk").textContent=ok;$("nEr").textContent=er;$("nIn").textContent=inc;
+
+  var al="";
+  if(S.saida>0)al+='<div class="wa">📨 '+S.saida+' aviso(s) ainda por entregar ao bot. Vão sendo reenviados.</div>';
+  if(S.erroRede&&S.ativo)al+='<div class="er">⚠️ '+esc(S.erroRede)+'</div>';
+  $("alertas").innerHTML=al;
+
+  var u=null;
+  for(var i=0;i<h.length;i++){if(h[i].st!=="teste"){u=h[i];break}}
+  $("ult").innerHTML=u?('<div style="font-size:16px;font-weight:700">'+esc(u.mb)+' MB → '+esc(u.num)+' <small>('+esc(u.sim)+')</small></div><div style="margin:4px 0">'+tagSt(u.st)+tagBot(u.bot)+'</div><small>'+esc(u.h)+' · '+esc(u.id)+'</small>'):"Ainda nenhum pedido.";
+
+  var l="";
+  l+='<div class="row"><span>Permissão Telefone</span><span>'+sn(S.call)+'</span></div>';
+  l+='<div class="row"><span>Estado do telefone</span><span>'+sn(S.estado)+'</span></div>';
+  l+='<div class="row"><span>Acessibilidade ligada</span><span>'+sn(S.acess)+'</span></div>';
+  l+='<div class="row"><span>Sem limite de bateria</span><span>'+sn(S.bateria)+'</span></div>';
+  l+='<div class="row"><span>Servidor configurado</span><span>'+sn(S.servidorOk)+'</span></div>';
+  l+='<div class="row"><span>SIMs detetados</span><span>'+esc((S.sims||[]).join(" | ")||"nenhum")+'</span></div>';
+  l+='<div class="row"><span>Número no bot</span><span>'+esc(S.telefone||"")+'</span></div>';
+  if(S.espelho)l+='<div class="row"><span>Bot diz</span><span><small>'+esc(S.espelho)+'</small></span></div>';
+  $("lista").innerHTML=l;
+}
+
+function pedidos(h){
+  var fs=[["todos","Todos"],["ok","✅"],["falha","❌"],["incerto","❓"],["teste","🧪"]];
+  $("filtros").innerHTML=fs.map(function(f){return '<button class="'+(filtro===f[0]?"a":"")+'" onclick="filtro=\''+f[0]+'\';ref()">'+f[1]+'</button>'}).join("");
+  var l=h.filter(function(x){
+    if(filtro==="todos")return true;
+    if(filtro==="incerto")return x.st==="incerto"||x.st==="meio"||x.st==="aviso";
+    return x.st===filtro;
+  });
+  $("lped").innerHTML=l.map(function(x,i){
+    return '<div class="ped" onclick="this.classList.toggle(\'x\')"><div class="h"><span>'+esc(x.h)+'</span><span>'+esc(x.id)+'</span></div>'+
+      '<div class="m">'+(x.mb?esc(x.mb)+' MB → '+esc(x.num):'—')+' <small>'+esc(x.sim)+'</small></div>'+
+      '<div>'+tagSt(x.st)+tagBot(x.bot)+'</div>'+
+      '<div class="d">Resposta da operadora / detalhe:\n'+esc(x.det)+(x.cli&&x.cli!=="teste"?'\n\nCliente: '+esc(x.cli):'')+'</div></div>';
+  }).join("")||'<div class="mu" style="text-align:center;padding:30px">Sem pedidos aqui ainda.</div>';
+}
+
+function config(){
+  var gate=$("cfgPin"),form=$("cfgForm");
+  if(S.aberto){
+    gate.style.display="none";form.style.display="block";
+    if(!carregada){carregar();carregada=true}
+  }else{
+    carregada=false;form.style.display="none";gate.style.display="block";
+    if(!S.temPin){$("pinTitulo").textContent="Criar PIN";$("pinTxt").textContent="Crie um PIN de 4 ou mais dígitos. Sem ele ninguém consegue alterar a ligação ao bot nem a execução do USSD.";$("pinBtn").textContent="Criar PIN"}
+    else{$("pinTitulo").textContent="Definições trancadas";$("pinTxt").textContent="Introduza o PIN para alterar.";$("pinBtn").textContent="Abrir"}
+  }
+}
+function pinOk(){
+  var p=$("pin").value.trim();
+  $("pinErr").textContent="";
+  if(p.length<4){$("pinErr").textContent="Mínimo 4 dígitos";return}
+  var ok=S.temPin?A("abrirPin",p):A("definirPin",p);
+  if(ok===true||ok==="true"){$("pin").value="";carregada=false;ref()}
+  else $("pinErr").textContent=S.temPin?"PIN errado":"Não foi possível criar o PIN";
+}
+function carregar(){
+  var c=J(A("getConfig"),{});
+  CH.forEach(function(k){var e=$(k);if(e)e.value=c[k]==null?"":c[k]});
+}
+function guardar(){
+  var o={};
+  CH.forEach(function(k){o[k]=$(k).value});
+  A("salvarConfig",JSON.stringify(o));
+  var g=$("gok");g.textContent=" ✔ Guardado";
+  setTimeout(function(){g.textContent=""},2500);
+  setTimeout(ref,300);
+}
+function testar(){
+  var n=$("tn").value,m=$("tm").value,s=$("ts").value,e=$("te").checked;
+  if(!e&&!confirm("Isto vai ENVIAR "+m+"MB de verdade para "+n+" (sem passar pelo bot). Continuar?"))return;
+  $("tr").textContent="⏳ A executar…";
+  A("testar",n,m,s,e);
+}
+function lerLog(){
+  var lg=J(A("getLog"),[]);
+  $("logbox").innerHTML=lg.map(function(x){return '<div class="log"><b>'+esc(x.h)+'</b>'+esc(x.m)+'</div>'}).join("")||"<small>Vazio</small>";
+}
+ref();setInterval(function(){if(!document.hidden&&document.activeElement.tagName!=="INPUT"&&document.activeElement.tagName!=="TEXTAREA")ref()},2500);
+</script>
+</body>
+</html>

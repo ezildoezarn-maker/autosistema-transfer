@@ -1,0 +1,209 @@
+package com.kreysam.autosistematransfer
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+
+/**
+ * Fica ligado em segundo plano: pergunta ao bot se há pedido, executa-o e devolve o resultado.
+ * Este é o "MacroDroid" que recebe os pedidos do servidor.
+ */
+class TransferService : Service() {
+
+    @Volatile
+    private var correr = false
+    private var fio: Thread? = null
+    private var cpu: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel("transfer", "Transferências", NotificationManager.IMPORTANCE_LOW))
+        val n: Notification = Notification.Builder(this, "transfer")
+            .setContentTitle("Autosistema Transfer")
+            .setContentText("A aguardar pedidos do bot")
+            .setSmallIcon(R.drawable.ic_stat)
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(1, n)
+        }
+
+        try {
+            if (cpu == null) {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                val w = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "autosistema:servico")
+                w.setReferenceCounted(false)
+                w.acquire()
+                cpu = w
+            }
+        } catch (e: Exception) {
+        }
+
+        if (fio?.isAlive != true) {
+            correr = true
+            val t = Thread { laco() }
+            t.isDaemon = true
+            t.start()
+            fio = t
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        correr = false
+        fio?.interrupt()
+        try {
+            val w = cpu
+            if (w != null && w.isHeld) w.release()
+        } catch (e: Exception) {
+        }
+        cpu = null
+        super.onDestroy()
+    }
+
+    private fun intervaloMs(ctx: Context): Long {
+        val s = Prefs.get(ctx, "intervalo", Def.INTERVALO).trim().toLongOrNull() ?: 3L
+        return s.coerceIn(1L, 30L) * 1000L
+    }
+
+    private fun laco() {
+        val ctx = applicationContext
+        recuperarMeio(ctx)
+        var parado = ""
+        while (correr) {
+            var espera = intervaloMs(ctx)
+            try {
+                Bot.enviarSaida(ctx)
+                if (Prefs.get(ctx, "ativo", "0") == "1") {
+                    val problema = Prontidao.problema(ctx)
+                    if (problema != null) {
+                        if (problema != parado) {
+                            Reg.log(ctx, "⏸️ Parado: $problema")
+                            Avisos.mostrar(ctx, "Autosistema Transfer parado", "$problema. Não está a receber pedidos.")
+                        }
+                        parado = problema
+                        Bot.ping(ctx, problema)          // o bot fica a saber porquê e avisa o grupo admin
+                    } else {
+                        if (parado.isNotEmpty()) Reg.log(ctx, "▶️ Pronto para receber pedidos")
+                        parado = ""
+                        val (resp, pedido) = Bot.proximo(ctx)
+                        if (resp.code in 200..299) {
+                            Estado.online = System.currentTimeMillis()
+                            Estado.ultimoErroRede = ""
+                            Estado.semBotDesde = 0L
+                            Estado.avisouSemBot = false
+                            avisarBateria(ctx)
+                            if (pedido != null) {
+                                tratar(ctx, pedido)
+                                espera = 500L
+                            }
+                        } else {
+                            val msg = "${resp.code} ${resp.body.take(80)}"
+                            if (msg != Estado.ultimoErroRede) Reg.log(ctx, "⚠️ Bot: $msg")
+                            Estado.ultimoErroRede = msg
+                            val agoraMs = System.currentTimeMillis()
+                            if (Estado.semBotDesde == 0L) Estado.semBotDesde = agoraMs
+                            if (!Estado.avisouSemBot && agoraMs - Estado.semBotDesde > 3 * 60 * 1000L) {
+                                Estado.avisouSemBot = true
+                                Avisos.mostrar(ctx, "Sem ligação ao bot", "Há mais de 3 minutos que o bot não responde ($msg). Verifique a internet do telefone.")
+                            }
+                            espera = maxOf(espera, 5000L)
+                        }
+                    }
+                }
+            } catch (e: InterruptedException) {
+                return
+            } catch (e: Exception) {
+                Reg.log(ctx, "Erro: ${e.message}")
+            }
+            try {
+                Thread.sleep(espera)
+            } catch (e: InterruptedException) {
+                return
+            }
+        }
+    }
+
+    /** Aviso no próprio telefone quando a bateria está a acabar (o bot também avisa o grupo admin). */
+    private fun avisarBateria(ctx: Context) {
+        val n = Bat.nivel(ctx)
+        if (n in 0..15 && !Bat.carregando(ctx)) {
+            if (!Estado.avisouBateria) {
+                Estado.avisouBateria = true
+                Avisos.mostrar(ctx, "Bateria baixa", "Só tem $n% e não está a carregar. Ligue o carregador.")
+            }
+        } else if (n > 25 || Bat.carregando(ctx)) {
+            Estado.avisouBateria = false
+        }
+    }
+
+    /** Se a app parou a meio de um pedido, NUNCA o repete sozinha (podia enviar megas a dobrar). */
+    private fun recuperarMeio(ctx: Context) {
+        val a = Prefs.get(ctx, "atual")
+        if (a.isNotEmpty()) {
+            Prefs.set(ctx, "atual", "")
+            Hist.add(ctx, a, "", "", "", "", "meio", "A app parou a meio deste pedido. Não foi repetido.", "nao")
+            Reg.log(ctx, "⚠️ O pedido $a ficou a meio quando a app parou. NÃO foi repetido: veja no telemóvel se os megas saíram.")
+            Avisos.mostrar(ctx, "Pedido a meio", "O pedido $a ficou a meio. Confirme se os megas saíram e use .reabrir no bot só se NÃO saíram.")
+        }
+    }
+
+    private fun tratar(ctx: Context, p: Pedido) {
+        Engine.sem.acquire()
+        try {
+            Reg.log(ctx, "📥 Pedido ${p.pedidoId}: ${p.mb}MB → ${p.numero} (${p.sim})")
+            Estado.emCurso = "${p.pedidoId} · ${p.mb}MB → ${p.numero} (${p.sim})"
+            Prefs.set(ctx, "atual", p.pedidoId)
+
+            val invalido = Engine.validar(p)
+            val r = if (invalido != null) Resultado(Tipo.FALHA, invalido) else Engine.executarComRepeticao(ctx, p)
+
+            when (r.tipo) {
+                Tipo.OK -> {
+                    Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "ok", r.texto, "pendente")
+                    Bot.agendar(ctx, "finalizado", p, "")
+                    Reg.log(ctx, "✅ ${p.pedidoId}: ${r.texto.replace("\n", " ").take(160)}")
+                    Prefs.set(ctx, "ultimoResultado", "✅ ${p.pedidoId} · ${p.mb}MB → ${p.numero}")
+                }
+                Tipo.FALHA -> {
+                    Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "falha", r.texto, "pendente")
+                    Bot.agendar(ctx, "falha", p, r.texto)
+                    Reg.log(ctx, "❌ ${p.pedidoId}: ${r.texto.replace("\n", " ").take(200)}")
+                    Prefs.set(ctx, "ultimoResultado", "❌ ${p.pedidoId} · ${r.texto.take(80)}")
+                }
+                Tipo.AVISO -> {
+                    Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "aviso", r.texto, "pendente")
+                    Bot.agendar(ctx, "aviso", p, r.texto)
+                    Reg.log(ctx, "⚠️ ${p.pedidoId}: ${r.texto.replace("\n", " ").take(200)} — não enviei nada e NÃO marquei falha; avisei o grupo admin.")
+                    Prefs.set(ctx, "ultimoResultado", "⚠️ ${p.pedidoId} · ${r.texto.take(80)}")
+                    Avisos.mostrar(ctx, "Pedido em espera", "Pedido ${p.pedidoId} (${p.mb}MB → ${p.numero}): ${r.texto}")
+                }
+                else -> {
+                    Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "incerto", r.texto, "nao")
+                    Reg.log(ctx, "❓ ${p.pedidoId} INCERTO: ${r.texto.replace("\n", " ").take(200)} — NÃO avisei o bot. Confirme no telemóvel.")
+                    Prefs.set(ctx, "ultimoResultado", "❓ ${p.pedidoId} incerto")
+                    Avisos.mostrar(
+                        ctx, "Pedido incerto: confirme",
+                        "Pedido ${p.pedidoId} (${p.mb}MB → ${p.numero}). Não sei se os megas saíram, por isso não avisei o bot. O bot vai alertar o grupo admin passados 3 minutos."
+                    )
+                }
+            }
+        } finally {
+            Estado.emCurso = ""
+            Prefs.set(ctx, "atual", "")
+            Engine.sem.release()
+        }
+        Bot.enviarSaida(ctx)
+    }
+}

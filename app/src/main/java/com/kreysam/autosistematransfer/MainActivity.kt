@@ -1,0 +1,233 @@
+package com.kreysam.autosistematransfer
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import org.json.JSONArray
+import org.json.JSONObject
+
+class MainActivity : Activity() {
+
+    private lateinit var web: WebView
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.addJavascriptInterface(Bridge(), "Android")
+        setContentView(web)
+        web.loadUrl("file:///android_asset/index.html")
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+
+    private val chaves = listOf(
+        "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
+        "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
+        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas"
+    )
+
+    override fun onStop() {
+        Pin.aberto = false   // ao sair da app, as definições voltam a ficar trancadas
+        super.onStop()
+    }
+
+    inner class Bridge {
+
+        @JavascriptInterface
+        fun getStatus(): String {
+            val c = this@MainActivity
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            val agora = System.currentTimeMillis()
+            val sims = JSONArray()
+            Ussd.nomes(c).forEach { sims.put(it) }
+            return JSONObject()
+                .put("call", Ussd.temCall(c))
+                .put("estado", Ussd.temEstado(c))
+                .put("acess", UssdAccessibilityService.instance != null)
+                .put("bateria", pm.isIgnoringBatteryOptimizations(packageName))
+                .put("ativo", Prefs.get(c, "ativo", "0") == "1")
+                .put("online", Estado.online > 0 && agora - Estado.online < 20000)
+                .put("erroRede", Estado.ultimoErroRede)
+                .put("emCurso", Estado.emCurso)
+                .put("saida", Bot.pendentes(c))
+                .put("sims", sims)
+                .put("pacote", Estado.ultimoPacote)
+                .put("espelho", Prefs.get(c, "espelho"))
+                .put("ultimoResultado", Prefs.get(c, "ultimoResultado"))
+                .put("ultimoTeste", Prefs.get(c, "ultimoTeste"))
+                .put("problema", Prontidao.problema(c) ?: "")
+                .put("temPin", Pin.existe(c))
+                .put("aberto", Pin.aberto)
+                .put("telefone", Bot.telefone(c))
+                .put("servidorOk", Bot.base(c).isNotEmpty())
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun getLog(): String = Prefs.get(this@MainActivity, "log", "[]")
+
+        @JavascriptInterface
+        fun getHist(): String = Prefs.get(this@MainActivity, "hist", "[]")
+
+        @JavascriptInterface
+        fun definirPin(pin: String): Boolean = Pin.definir(this@MainActivity, pin.trim())
+
+        @JavascriptInterface
+        fun abrirPin(pin: String): Boolean = Pin.abrir(this@MainActivity, pin.trim())
+
+        @JavascriptInterface
+        fun trancar() {
+            Pin.aberto = false
+        }
+
+        @JavascriptInterface
+        fun getConfig(): String {
+            val c = this@MainActivity
+            if (!Pin.aberto) return "{}"
+            return JSONObject()
+                .put("servidor", Prefs.get(c, "servidor"))
+                .put("token", Prefs.get(c, "token"))
+                .put("telefone", Prefs.get(c, "telefone", Def.TELEFONE))
+                .put("intervalo", Prefs.get(c, "intervalo", Def.INTERVALO))
+                .put("codigo", Prefs.get(c, "codigo", Def.CODIGO))
+                .put("codigoDireto", Prefs.get(c, "codigoDireto"))
+                .put("passosSim1", Prefs.get(c, "passosSim1", Def.PASSOS))
+                .put("passosSim2", Prefs.get(c, "passosSim2", Def.PASSOS))
+                .put("palavrasOk", Prefs.get(c, "palavrasOk", Def.OK))
+                .put("palavrasErro", Prefs.get(c, "palavrasErro", Def.ERRO))
+                .put("timeout", Prefs.get(c, "timeout", Def.TIMEOUT))
+                .put("lerSaldoApos", Prefs.get(c, "lerSaldoApos", Def.LER_APOS))
+                .put("labelSaldo", Prefs.get(c, "labelSaldo"))
+                .put("exigirSaldo", Prefs.get(c, "exigirSaldo", "0"))
+                .put("tentativas", Prefs.get(c, "tentativas", Def.TENTATIVAS))
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun salvarConfig(json: String) {
+            val c = this@MainActivity
+            if (!Pin.aberto) return
+            try {
+                val o = JSONObject(json)
+                for (k in chaves) {
+                    if (o.has(k)) {
+                        val v = o.optString(k, "")
+                        Prefs.set(c, k, if (k == "servidor" || k == "token") v.trim() else v)
+                    }
+                }
+            } catch (e: Exception) {
+                Reg.log(c, "Configuração inválida: ${e.message}")
+            }
+        }
+
+        @JavascriptInterface
+        fun pedirPermissoes() {
+            runOnUiThread {
+                val lista = mutableListOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE)
+                if (Build.VERSION.SDK_INT >= 33) lista.add(Manifest.permission.POST_NOTIFICATIONS)
+                requestPermissions(lista.toTypedArray(), 1)
+            }
+        }
+
+        @JavascriptInterface
+        fun abrirAcessibilidade() {
+            runOnUiThread { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
+
+        @JavascriptInterface
+        fun abrirInfoApp() {
+            runOnUiThread {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+        }
+
+        @JavascriptInterface
+        fun pedirIgnorarBateria() {
+            runOnUiThread {
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            }
+        }
+
+        @JavascriptInterface
+        fun iniciar() {
+            Prefs.set(this@MainActivity, "ativo", "1")
+            runOnUiThread {
+                startForegroundService(Intent(this@MainActivity, TransferService::class.java))
+            }
+        }
+
+        @JavascriptInterface
+        fun parar() {
+            Prefs.set(this@MainActivity, "ativo", "0")
+            val app = this@MainActivity.applicationContext
+            Thread { try { Bot.avisarParado(app) } catch (e: Exception) { } }.start()   // o bot não deve achar que é avaria
+            runOnUiThread { stopService(Intent(this@MainActivity, TransferService::class.java)) }
+        }
+
+        @JavascriptInterface
+        fun limparSaida() {
+            Bot.limparSaida(this@MainActivity)
+        }
+
+        /** Teste manual: corre o fluxo todo mas NUNCA avisa o bot. Com "ensaio" não envia o último passo. */
+        @JavascriptInterface
+        fun testar(numero: String, mb: String, sim: String, ensaio: Boolean) {
+            val app = this@MainActivity.applicationContext
+            val p = Pedido(
+                "TESTE",
+                numero.filter { it.isDigit() }.takeLast(9),
+                mb.filter { it.isDigit() },
+                if (sim == "2") "SIM2" else "SIM1",
+                "teste"
+            )
+            val invalido = Engine.validar(p)
+            if (invalido != null) {
+                Prefs.set(app, "ultimoTeste", "❌ $invalido")
+                Hist.add(app, "TESTE", p.numero, p.mb, p.sim, "teste", "teste", "Teste inválido: $invalido", "teste")
+                return
+            }
+            if (!Engine.sem.tryAcquire()) {
+                Prefs.set(app, "ultimoTeste", "⏳ Já há um envio em curso, espere acabar")
+                return
+            }
+            Prefs.set(app, "ultimoTeste", "⏳ A executar…")
+            Thread {
+                try {
+                    Estado.emCurso = "TESTE · ${p.mb}MB → ${p.numero} (${p.sim})"
+                    Reg.log(app, "🧪 Teste: ${p.mb}MB → ${p.numero} (${p.sim})${if (ensaio) " [ensaio]" else ""}")
+                    val r = Engine.executar(app, p, ensaio)
+                    val marca = when (r.tipo) {
+                        Tipo.OK -> "✅ Sucesso"
+                        Tipo.FALHA -> "❌ Falhou"
+                        Tipo.INCERTO -> "❓ Incerto"
+                        Tipo.ENSAIO -> "🧪 Ensaio"
+                        Tipo.AVISO -> "⚠️ Aviso (o pedido real ficaria em espera)"
+                    }
+                    val msg = "$marca: ${r.texto.replace("\n", " ").take(260)}"
+                    Prefs.set(app, "ultimoTeste", msg)
+                    Hist.add(app, "TESTE", p.numero, p.mb, p.sim, "teste", "teste", msg, "teste")
+                    Reg.log(app, msg)
+                } catch (e: Exception) {
+                    Prefs.set(app, "ultimoTeste", "❌ Erro no teste: ${e.message}")
+                } finally {
+                    Estado.emCurso = ""
+                    Engine.sem.release()
+                }
+            }.start()
+        }
+    }
+}

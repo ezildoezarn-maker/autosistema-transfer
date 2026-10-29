@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Autosistema Transfer</string>
+    <string name="acc_desc">Lê e responde aos menus USSD (por exemplo *162#) para enviar megas automaticamente quando o bot pede. Só actua enquanto há um pedido em curso.</string>
+</resources>

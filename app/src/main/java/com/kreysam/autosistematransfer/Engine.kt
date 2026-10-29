@@ -1,0 +1,267 @@
+package com.kreysam.autosistematransfer
+
+import android.content.Context
+import android.os.PowerManager
+import java.util.concurrent.Semaphore
+
+enum class Tipo { OK, FALHA, INCERTO, ENSAIO, AVISO }   // AVISO = não envia nada e NÃO marca falha: só avisa o grupo admin
+
+/** repetir = a falha aconteceu ANTES de qualquer megas sair, por isso é seguro tentar de novo. */
+class Resultado(val tipo: Tipo, val texto: String, val repetir: Boolean = false)
+
+/** Verifica se o telefone está pronto para aceitar pedidos. Se não estiver, o app nem vai buscar pedidos ao bot. */
+object Prontidao {
+    fun problema(ctx: Context): String? {
+        if (Bot.base(ctx).isEmpty()) return "Servidor do bot não configurado"
+        if (!Ussd.temCall(ctx)) return "Falta a permissão de Telefone"
+        if (!Ussd.temEstado(ctx)) return "Falta a permissão Estado do telefone"
+        if (Ussd.subs(ctx).isEmpty()) return "Nenhum SIM ativo"
+        if (Prefs.get(ctx, "codigoDireto").trim().isEmpty() && UssdAccessibilityService.instance == null) {
+            return "Acessibilidade desligada: ligue o serviço Autosistema Transfer"
+        }
+        return null
+    }
+}
+
+/**
+ * O motor: executa UM pedido no SIM certo e diz o que aconteceu.
+ * Nunca fala com o bot (isso é com o TransferService), por isso serve também para testes.
+ */
+object Engine {
+
+    /** Só um envio de cada vez (pedido do bot ou teste manual). */
+    val sem = Semaphore(1, true)
+
+    fun validar(p: Pedido): String? {
+        if (p.pedidoId.isEmpty()) return "Pedido sem pedidoId"
+        if (p.numero.length != 9) return "Número inválido: '${p.numero}'"
+        val mb = p.mb.toLongOrNull()
+        if (mb == null || mb <= 0) return "Quantidade de MB inválida: '${p.mb}'"
+        if (p.sim != "SIM1" && p.sim != "SIM2") return "SIM desconhecido: '${p.sim}'"
+        return null
+    }
+
+    fun executar(ctx: Context, p: Pedido, ensaio: Boolean): Resultado {
+        val slot = Ussd.slotDe(p.sim)
+        val subst = { s: String -> s.replace("{numero}", p.numero).replace("{mb}", p.mb) }
+        val codigo = subst(Prefs.get(ctx, "codigo", Def.CODIGO).trim())
+        val direto = subst(Prefs.get(ctx, "codigoDireto").trim())
+        val passos = Prefs.get(ctx, if (slot == 1) "passosSim2" else "passosSim1", Def.PASSOS)
+            .lines().map { subst(it.trim()) }.filter { it.isNotEmpty() }
+        val esperaS = (Prefs.get(ctx, "timeout", Def.TIMEOUT).trim().toLongOrNull() ?: 30L).coerceIn(8L, 120L)
+
+        val ecra = ligarEcra(ctx)
+        try {
+            return if (direto.isNotEmpty()) executarDireto(ctx, direto, slot, esperaS, ensaio)
+            else executarInterativo(ctx, codigo, passos, slot, esperaS, ensaio, p.mb.toLongOrNull() ?: 0L)
+        } finally {
+            try {
+                if (ecra != null && ecra.isHeld) ecra.release()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    /** Executa e, se o USSD travou ANTES de enviar o passo final, recomeça do zero (até "tentativas"). */
+    fun executarComRepeticao(ctx: Context, p: Pedido): Resultado {
+        val max = (Prefs.get(ctx, "tentativas", Def.TENTATIVAS).trim().toIntOrNull() ?: 2).coerceIn(1, 3)
+        val inicio = System.currentTimeMillis()
+        var n = 1
+        var r = executar(ctx, p, false)
+        while (r.tipo == Tipo.FALHA && r.repetir && n < max && System.currentTimeMillis() - inicio < 100_000L) {
+            Reg.log(ctx, "🔁 ${p.pedidoId}: travou antes de enviar (${r.texto.replace("\n", " ").take(90)}). A recomeçar, tentativa ${n + 1}/$max")
+            Thread.sleep(3000)
+            n++
+            r = executar(ctx, p, false)
+        }
+        return if (n > 1) Resultado(r.tipo, "(tentativa $n/$max) ${r.texto}", false) else r
+    }
+
+    // ---------- ler os MB disponíveis no ecrã do USSD ----------
+    private val MB_RE = Regex("(\\d[\\d.,]*)\\s*(kb|mb|gb)\\b")
+
+    private fun numero(s0: String): Double? {
+        var s = s0.trim().trimEnd('.', ',')
+        val p = s.lastIndexOf('.')
+        val v = s.lastIndexOf(',')
+        s = when {
+            p >= 0 && v >= 0 -> if (p > v) s.replace(",", "") else s.replace(".", "").replace(',', '.')
+            v >= 0 -> if (s.count { it == ',' } == 1 && s.length - v - 1 != 3) s.replace(',', '.') else s.replace(",", "")
+            p >= 0 -> if (s.count { it == '.' } == 1 && s.length - p - 1 != 3) s else s.replace(".", "")
+            else -> s
+        }
+        return s.toDoubleOrNull()
+    }
+
+    /** Devolve os MB que o ecrã diz que o SIM tem (primeiro valor com MB/GB/KB; se houver "texto antes", o primeiro depois dele). */
+    fun saldoMB(texto: String, antes: String): Double? {
+        var t = Txt.norm(texto)
+        val a = Txt.norm(antes).trim()
+        if (a.isNotEmpty()) {
+            val i = t.indexOf(a)
+            if (i < 0) return null
+            t = t.substring(i + a.length)
+        }
+        val m = MB_RE.find(t) ?: return null
+        val n = numero(m.groupValues[1]) ?: return null
+        return when (m.groupValues[2]) {
+            "gb" -> n * 1024.0
+            "kb" -> n / 1024.0
+            else -> n
+        }
+    }
+
+    private val TRANSIENTE = listOf(
+        "problema de conexao", "problema de ligacao", "connection problem", "tente novamente",
+        "try again", "servico indisponivel", "service unavailable", "timeout", "tempo esgotado"
+    )
+
+    @Suppress("DEPRECATION")
+    private fun ligarEcra(ctx: Context): PowerManager.WakeLock? = try {
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val w = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "autosistema:pedido")
+        w.acquire(3 * 60 * 1000L)
+        w
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun executarDireto(ctx: Context, codigo: String, slot: Int, esperaS: Long, ensaio: Boolean): Resultado {
+        if (ensaio) {
+            return Resultado(Tipo.ENSAIO, "Ensaio: no modo direto não se envia nada. O código seria $codigo no SIM${slot + 1}")
+        }
+        Reg.log(ctx, "📟 USSD direto: $codigo (SIM${slot + 1})")
+        val r = Ussd.direto(ctx, codigo, slot, esperaS * 1000)
+        Reg.log(ctx, "📟 Resposta: ${r.texto.replace("\n", " ").take(200)}")
+        if (r.semResposta) return Resultado(Tipo.INCERTO, "Sem resposta do USSD direto")
+        if (!r.recebeu) return Resultado(Tipo.FALHA, r.texto)
+        return avaliar(ctx, r.texto, true)
+    }
+
+    private fun executarInterativo(
+        ctx: Context, codigo: String, passos: List<String>, slot: Int, esperaS: Long, ensaio: Boolean, mbPedido: Long
+    ): Resultado {
+        val svc = UssdAccessibilityService.instance
+            ?: return Resultado(Tipo.FALHA, "Serviço de acessibilidade desligado")
+        if (passos.isEmpty()) return Resultado(Tipo.FALHA, "Não há respostas configuradas para o SIM${slot + 1}")
+
+        // se ficou um diálogo antigo aberto, fecha-o primeiro
+        for (i in 0 until 3) {
+            val velho = svc.ler() ?: break
+            svc.fechar(velho)
+            Thread.sleep(700)
+        }
+
+        val erro = Ussd.discar(ctx, codigo, slot)
+        if (erro != null) return Resultado(Tipo.FALHA, erro, true)
+
+        val lerApos = Prefs.get(ctx, "lerSaldoApos", Def.LER_APOS).trim().toIntOrNull() ?: 0
+        val antesSaldo = Prefs.get(ctx, "labelSaldo")
+        val exigirSaldo = Prefs.get(ctx, "exigirSaldo") == "1"
+        var saldoVerificado = false
+
+        var idx = 0                 // quantas respostas já enviámos
+        var viuVazio = true         // o ecrã ficou sem diálogo desde a última ação?
+        var ultimaAss = ""          // diálogo que já tratámos
+        var anterior = ""           // o que se via há 400 ms (para só agir quando está estável)
+        var inicio = System.currentTimeMillis()
+
+        while (true) {
+            if (System.currentTimeMillis() - inicio > esperaS * 1000) {
+                svc.fechar(svc.ler())
+                return if (idx >= passos.size) {
+                    Resultado(Tipo.INCERTO, "Sem resposta final do USSD depois de enviar o último passo")
+                } else {
+                    Resultado(
+                        Tipo.FALHA,
+                        "Sem resposta do USSD no passo ${idx + 1} (último pacote visto: ${Estado.ultimoPacote.ifEmpty { "nenhum" }})",
+                        true
+                    )
+                }
+            }
+            Thread.sleep(400)
+
+            val d = svc.ler()
+            if (d == null) {
+                viuVazio = true
+                anterior = ""
+                continue
+            }
+            val ass = d.assinatura
+            val estavel = ass == anterior
+            anterior = ass
+            if (!estavel) continue
+            if (ass == ultimaAss && !viuVazio) continue   // é o mesmo diálogo que já tratámos
+
+            // ---------- diálogo novo e estável ----------
+            Reg.log(ctx, "📟 USSD (${d.pacote}): ${d.texto.replace("\n", " ").take(200)}")
+            val terminal = d.input == null || idx >= passos.size
+
+            if (!terminal) {
+                // 🔎 antes de gastar megas: o SIM tem os MB que o pedido precisa?
+                if (!saldoVerificado && lerApos > 0 && idx == lerApos && mbPedido > 0) {
+                    saldoVerificado = true
+                    val disp = saldoMB(d.texto, antesSaldo)
+                    if (disp == null) {
+                        Reg.log(ctx, "⚠️ Não consegui ler os MB disponíveis no ecrã do USSD")
+                        if (exigirSaldo) {
+                            svc.fechar(d)
+                            return Resultado(Tipo.AVISO, "Não consegui ler os megas disponíveis no ecrã do USSD (SIM${slot + 1}): ${d.texto.replace("\n", " ").take(120)}")
+                        }
+                    } else {
+                        Reg.log(ctx, "🔎 SIM${slot + 1} tem ${disp.toLong()} MB; o pedido precisa de $mbPedido MB")
+                        if (disp < mbPedido.toDouble()) {
+                            svc.fechar(d)
+                            return Resultado(Tipo.AVISO, "Megas insuficientes no SIM${slot + 1}: tem ${disp.toLong()} MB e o pedido precisa de $mbPedido MB")
+                        }
+                    }
+                }
+                if (ensaio && idx == passos.size - 1) {
+                    svc.fechar(d)
+                    return Resultado(
+                        Tipo.ENSAIO,
+                        "Ensaio OK: chegou ao último passo SEM o enviar. Ecrã atual: ${d.texto.replace("\n", " ").take(160)}"
+                    )
+                }
+                val valor = passos[idx]
+                if (!svc.escrever(d, valor)) {
+                    svc.fechar(d)
+                    return Resultado(Tipo.FALHA, "Não consegui escrever no campo do USSD (passo ${idx + 1})", true)
+                }
+                if (!svc.clicarEnviar(d)) {
+                    svc.fechar(d)
+                    return Resultado(Tipo.FALHA, "Não encontrei o botão Enviar do USSD (passo ${idx + 1})", idx < passos.size - 1)
+                }
+                idx++
+                ultimaAss = ass
+                viuVazio = false
+                anterior = ""
+                inicio = System.currentTimeMillis()
+            } else {
+                val texto = d.texto
+                svc.fechar(d)
+                Thread.sleep(600)
+                return avaliar(ctx, texto, idx >= passos.size)
+            }
+        }
+    }
+
+    /**
+     * Lê a resposta final do USSD.
+     *  - só palavras de sucesso            -> OK
+     *  - só palavras de erro               -> FALHA
+     *  - nenhuma ou as duas                -> se o último passo já tinha sido enviado, INCERTO (os megas podem ter saído:
+     *                                         o app NÃO avisa o bot, quem decide é o administrador); senão FALHA (nada saiu).
+     */
+    fun avaliar(ctx: Context, texto: String, todosPassosEnviados: Boolean): Resultado {
+        val t = Txt.norm(texto)
+        val ok = Txt.lista(Prefs.get(ctx, "palavrasOk", Def.OK)).any { t.contains(it) }
+        val er = Txt.lista(Prefs.get(ctx, "palavrasErro", Def.ERRO)).any { t.contains(it) }
+        return when {
+            ok && !er -> Resultado(Tipo.OK, texto)
+            er && !ok -> Resultado(Tipo.FALHA, texto)
+            !todosPassosEnviados -> Resultado(Tipo.FALHA, "O USSD terminou antes do fim: $texto", TRANSIENTE.any { t.contains(it) })
+            else -> Resultado(Tipo.INCERTO, "Resposta não reconhecida: $texto")
+        }
+    }
+}

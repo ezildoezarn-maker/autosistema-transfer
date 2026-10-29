@@ -1,0 +1,194 @@
+package com.kreysam.autosistematransfer
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.content.pm.PackageManager
+import android.os.Build
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.text.Normalizer
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Configuração guardada no telemóvel. */
+object Prefs {
+    private fun sp(c: Context) = c.getSharedPreferences("cfg", Context.MODE_PRIVATE)
+    fun get(c: Context, k: String, d: String = ""): String = sp(c).getString(k, d) ?: d
+    fun set(c: Context, k: String, v: String) = sp(c).edit().putString(k, v).apply()
+}
+
+/** Valores de fábrica. */
+object Def {
+    const val TELEFONE = "3"
+    const val INTERVALO = "3"
+    const val CODIGO = "*162#"
+    const val PASSOS = "8\n2\n{mb}\n{numero}"
+    const val TIMEOUT = "30"
+    const val LER_APOS = "2"      // depois de enviar este nº de respostas, o ecrã mostra os MB disponíveis (0 = não verificar)
+    const val TENTATIVAS = "2"    // nº total de tentativas quando o USSD trava ANTES do passo final
+
+    // Comparação sem maiúsculas e sem acentos. Basta UMA palavra aparecer.
+    const val OK = "sucesso\nsuccess\nefectuad\nefetuad\nconcluid\ntransferiste\nenviaste\nfoi enviado\nrealizada"
+    const val ERRO = "insuficiente\nfalhou\nfalha\nerro\ninvalid\nincorrect\nincorret\nnao foi possivel\nnao e possivel\nexcedeu\nindisponivel\ntente novamente\nfailed\nerror\nnao tem\nnao autorizado\nrecusad\nrejeitad"
+}
+
+/** Estado em memória (só para mostrar no ecrã). */
+object Estado {
+    @Volatile var ultimoPacote: String = ""
+    @Volatile var emCurso: String = ""
+    @Volatile var online: Long = 0L
+    @Volatile var ultimoErroRede: String = ""
+    @Volatile var semBotDesde: Long = 0L        // desde quando o bot não responde (0 = responde)
+    @Volatile var avisouSemBot: Boolean = false
+    @Volatile var avisouBateria: Boolean = false
+}
+
+/** Bateria do telefone (para avisar o bot e o dono). */
+object Bat {
+    private fun intent(c: Context): Intent? =
+        try { c.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) } catch (e: Exception) { null }
+
+    fun nivel(c: Context): Int {
+        val i = intent(c) ?: return -1
+        val l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val m = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        return if (l < 0 || m <= 0) -1 else (l * 100 / m)
+    }
+
+    fun carregando(c: Context): Boolean {
+        val i = intent(c) ?: return false
+        return i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+    }
+}
+
+object Txt {
+    private val marcas = Regex("\\p{Mn}+")
+
+    /** minúsculas e sem acentos */
+    fun norm(s: String): String =
+        marcas.replace(Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD), "")
+
+    fun lista(s: String): List<String> = s.lines().map { norm(it).trim() }.filter { it.isNotEmpty() }
+}
+
+/** Registo dos últimos eventos (aparece no ecrã). */
+object Reg {
+    private val lock = Any()
+
+    fun log(ctx: Context, texto: String) {
+        synchronized(lock) {
+            val hora = SimpleDateFormat("dd/MM HH:mm:ss", Locale.US).format(Date())
+            val novo = JSONArray()
+            novo.put(JSONObject().put("h", hora).put("m", texto))
+            val antigo = try {
+                JSONArray(Prefs.get(ctx, "log", "[]"))
+            } catch (e: Exception) {
+                JSONArray()
+            }
+            for (i in 0 until minOf(antigo.length(), 59)) novo.put(antigo.get(i))
+            Prefs.set(ctx, "log", novo.toString())
+        }
+    }
+}
+
+/** Notificações de aviso (por exemplo "pedido incerto"). */
+object Avisos {
+    fun mostrar(ctx: Context, titulo: String, texto: String) {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) return
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(NotificationChannel("avisos", "Avisos", NotificationManager.IMPORTANCE_HIGH))
+            val n = Notification.Builder(ctx, "avisos")
+                .setContentTitle(titulo)
+                .setContentText(texto)
+                .setStyle(Notification.BigTextStyle().bigText(texto))
+                .setSmallIcon(R.drawable.ic_stat)
+                .setAutoCancel(true)
+                .build()
+            nm.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n)
+        } catch (e: Exception) {
+            // um aviso nunca pode estragar o envio
+        }
+    }
+}
+
+/** Histórico de pedidos (aparece no ecrã "Pedidos"). st: ok | falha | incerto | meio | teste. bot: pendente | entregue | recusado | nao | teste */
+object Hist {
+    private val lock = Any()
+
+    private fun ler(ctx: Context): JSONArray = try {
+        JSONArray(Prefs.get(ctx, "hist", "[]"))
+    } catch (e: Exception) {
+        JSONArray()
+    }
+
+    fun add(
+        ctx: Context, id: String, numero: String, mb: String, sim: String,
+        cliente: String, st: String, det: String, bot: String
+    ) {
+        synchronized(lock) {
+            val hora = SimpleDateFormat("dd/MM HH:mm:ss", Locale.US).format(Date())
+            val novo = JSONArray()
+            novo.put(
+                JSONObject().put("h", hora).put("id", id).put("num", numero).put("mb", mb)
+                    .put("sim", sim).put("cli", cliente).put("st", st)
+                    .put("det", det.replace("\n", " ").take(300)).put("bot", bot)
+            )
+            val antigo = ler(ctx)
+            for (i in 0 until minOf(antigo.length(), 199)) novo.put(antigo.get(i))
+            Prefs.set(ctx, "hist", novo.toString())
+        }
+    }
+
+    /** Regista se o bot recebeu (ou recusou) o aviso deste pedido. */
+    fun botEstado(ctx: Context, id: String, estado: String) {
+        synchronized(lock) {
+            val a = ler(ctx)
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                if (o.optString("id") == id && o.optString("bot") == "pendente") {
+                    o.put("bot", estado)
+                    break
+                }
+            }
+            Prefs.set(ctx, "hist", a.toString())
+        }
+    }
+}
+
+/** PIN que tranca as definições (a execução do USSD não pode ser alterada sem ele). */
+object Pin {
+    @Volatile
+    var aberto: Boolean = false
+
+    private fun hash(pin: String): String =
+        MessageDigest.getInstance("SHA-256").digest(("autosistema:$pin").toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+    fun existe(c: Context): Boolean = Prefs.get(c, "pinHash").isNotEmpty()
+
+    fun definir(c: Context, pin: String): Boolean {
+        if (pin.length < 4) return false
+        if (existe(c) && !aberto) return false
+        Prefs.set(c, "pinHash", hash(pin))
+        aberto = true
+        return true
+    }
+
+    fun abrir(c: Context, pin: String): Boolean {
+        val ok = existe(c) && hash(pin) == Prefs.get(c, "pinHash")
+        if (!ok) Thread.sleep(1000)
+        aberto = ok
+        return ok
+    }
+}
