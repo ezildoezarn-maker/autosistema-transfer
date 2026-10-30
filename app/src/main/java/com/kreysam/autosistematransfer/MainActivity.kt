@@ -134,6 +134,49 @@ class MainActivity : Activity() {
             }
         }
 
+        /** Backup das definições (inclui token e PIN: não partilhar). Só com as definições abertas. */
+        @JavascriptInterface
+        fun exportarBackup(): String {
+            val c = this@MainActivity
+            if (!Pin.aberto) return ""
+            val o = JSONObject().put("app", "autosistema-transfer").put("v", 1)
+            for (k in chaves) o.put(k, Prefs.get(c, k))
+            o.put("pinHash", Prefs.get(c, "pinHash"))
+            return o.toString()
+        }
+
+        @JavascriptInterface
+        fun copiarBackup(): Boolean {
+            val txt = exportarBackup()
+            if (txt.isEmpty()) return false
+            runOnUiThread {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("backup", txt))
+            }
+            return true
+        }
+
+        /** Restaura. Num telefone novo (sem PIN) é permitido; se já há PIN, as definições têm de estar abertas. */
+        @JavascriptInterface
+        fun restaurarBackup(json: String): String {
+            val c = this@MainActivity
+            if (Pin.existe(c) && !Pin.aberto) return "Abra as definições com o PIN primeiro."
+            try {
+                val o = JSONObject(json.trim())
+                if (o.optString("app") != "autosistema-transfer") return "Isto não é um backup do Autosistema Transfer."
+                for (k in chaves) {
+                    if (o.has(k)) Prefs.set(c, k, o.optString(k, ""))
+                }
+                val ph = o.optString("pinHash", "")
+                if (ph.length == 64) Prefs.set(c, "pinHash", ph)
+                Pin.aberto = false
+                Reg.log(c, "♻️ Definições restauradas do backup.")
+                return "ok"
+            } catch (e: Exception) {
+                return "Backup inválido: ${e.message}"
+            }
+        }
+
         @JavascriptInterface
         fun pedirPermissoes() {
             runOnUiThread {

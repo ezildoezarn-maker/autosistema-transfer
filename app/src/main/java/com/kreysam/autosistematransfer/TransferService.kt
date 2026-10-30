@@ -159,7 +159,24 @@ class TransferService : Service() {
         }
     }
 
+    /** Anti-duplicado: o mesmo pedido que já saiu (ou pode ter saído) nunca é executado outra vez. */
+    private fun duplicado(ctx: Context, p: Pedido): Boolean {
+        val ant = Hist.anterior(ctx, p.pedidoId)
+        if (ant.isEmpty()) return false
+        if (ant == "ok") {
+            Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "aviso", "Duplicado: este pedido já tinha sido enviado. Não repeti; só confirmei ao bot.", "pendente")
+            Bot.agendar(ctx, "finalizado", p, "")
+            Reg.log(ctx, "🔁 ${p.pedidoId} duplicado: já estava enviado. Não repeti, confirmei outra vez ao bot.")
+        } else {
+            Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "aviso", "Duplicado: o pedido anterior ficou incerto/a meio. Não repeti por segurança.", "nao")
+            Reg.log(ctx, "🔁 ${p.pedidoId} duplicado: o anterior ficou incerto. NÃO repeti. Confirme no telemóvel.")
+            Avisos.mostrar(ctx, "Pedido repetido bloqueado", "O pedido ${p.pedidoId} chegou outra vez mas o anterior ficou incerto. Não repeti; confirme se os megas saíram.")
+        }
+        return true
+    }
+
     private fun tratar(ctx: Context, p: Pedido) {
+        if (duplicado(ctx, p)) return
         Engine.sem.acquire()
         try {
             Reg.log(ctx, "📥 Pedido ${p.pedidoId}: ${p.mb}MB → ${p.numero} (${p.sim})")

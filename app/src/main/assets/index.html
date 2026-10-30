@@ -150,6 +150,7 @@ small{color:var(--mut)}
     <input id="pin" type="password" inputmode="numeric" maxlength="12">
     <button class="big" id="pinBtn" onclick="pinOk()">Continuar</button>
     <div id="pinErr" class="er" style="margin-top:6px"></div>
+    <button class="s" id="bkRest" style="display:none" onclick="bkRestaurar()">♻️ Restaurar de um backup (telefone novo)</button>
   </div>
 
   <div id="cfgForm" style="display:none">
@@ -193,6 +194,13 @@ small{color:var(--mut)}
         <label>Tentativas se o USSD travar antes de enviar (1 a 3)</label>
         <input id="tentativas" inputmode="numeric">
       </div>
+    </div>
+
+    <div class="card">
+      <h2>Backup das definições</h2>
+      <div class="mu" style="font-size:13px">Copia todas as definições (incluindo o token e o PIN) para guardar numa nota. Não partilhe com ninguém. Num telefone novo, instale a app, cole aqui e restaure.</div>
+      <button class="s" onclick="bkCopiar()">📋 Copiar backup</button>
+      <span id="bkok" class="ok"></span>
     </div>
 
     <button class="big" onclick="guardar()">💾 Guardar</button>
@@ -357,6 +365,7 @@ function config(){
     if(!carregada){carregar();carregada=true}
   }else{
     carregada=false;form.style.display="none";gate.style.display="block";
+    $("bkRest").style.display=S.temPin?"none":"block";
     if(!S.temPin){$("pinTitulo").textContent="Criar PIN";$("pinTxt").textContent="Crie um PIN de 4 ou mais dígitos. Sem ele ninguém consegue alterar a ligação ao bot nem a execução do USSD.";$("pinBtn").textContent="Criar PIN"}
     else{$("pinTitulo").textContent="Definições trancadas";$("pinTxt").textContent="Introduza o PIN para alterar.";$("pinBtn").textContent="Abrir"}
   }
@@ -368,6 +377,19 @@ function pinOk(){
   var ok=S.temPin?A("abrirPin",p):A("definirPin",p);
   if(ok===true||ok==="true"){$("pin").value="";carregada=false;ref()}
   else $("pinErr").textContent=S.temPin?"PIN errado":"Não foi possível criar o PIN";
+}
+function bkCopiar(){
+  var g=$("bkok");
+  var ok=A("copiarBackup");
+  g.textContent=(ok===true||ok==="true")?" ✔ Copiado. Cole numa nota.":" Abra as definições primeiro";
+  setTimeout(function(){g.textContent=""},4000);
+}
+function bkRestaurar(){
+  var t=prompt("Cole aqui o backup:");
+  if(!t)return;
+  var r=A("restaurarBackup",t);
+  if(r==="ok"){alert("Definições restauradas. Abra com o seu PIN de antes.");carregada=false;ref()}
+  else alert(r||"Não foi possível restaurar.");
 }
 function carregar(){
   var c=J(A("getConfig"),{});

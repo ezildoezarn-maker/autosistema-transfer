@@ -150,6 +150,20 @@ object Hist {
         }
     }
 
+    /** Estado de uma execução anterior deste pedido em que os megas podem ter saído (ok, incerto, meio), ou "". */
+    fun anterior(ctx: Context, id: String): String = synchronized(lock) {
+        val a = ler(ctx)
+        var r = ""
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i)
+            if (o.optString("id") == id) {
+                val st = o.optString("st")
+                if (st == "ok" || st == "incerto" || st == "meio") { r = st; break }
+            }
+        }
+        r
+    }
+
     /** Regista se o bot recebeu (ou recusou) o aviso deste pedido. */
     fun botEstado(ctx: Context, id: String, estado: String) {
         synchronized(lock) {

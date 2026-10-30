@@ -11,8 +11,8 @@ android {
         applicationId "com.kreysam.autosistematransfer"
         minSdk 26
         targetSdk 33
-        versionCode 6
-        versionName "2.4"
+        versionCode 7
+        versionName "2.5"
     }
 
     // Chave fixa: todas as compilações ficam com a MESMA assinatura,
