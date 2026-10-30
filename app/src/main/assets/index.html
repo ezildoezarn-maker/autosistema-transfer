@@ -98,6 +98,17 @@ small{color:var(--mut)}
   </div>
 
   <div class="card">
+    <h2>Ecrã</h2>
+    <button id="bAcesa" class="s big" onclick="A('telaAcesa',!S.telaAcesa);setTimeout(ref,300)"></button>
+    <button id="bFixar" class="s big" onclick="fixar()"></button>
+    <div id="pinTelaBox" style="display:none">
+      <label>PIN para desafixar</label>
+      <input id="pinTela" type="password" inputmode="numeric" maxlength="12">
+    </div>
+    <div class="mu" style="font-size:12px;margin-top:8px">Ecrã ligado: o ecrã não apaga enquanto a app estiver aberta. Fixar: a app fica presa no ecrã e só sai com o botão aqui (e o PIN, se existir).</div>
+  </div>
+
+  <div class="card">
     <h2>Telefone pronto?</h2>
     <div id="lista"></div>
     <div style="margin-top:6px">
@@ -286,13 +297,28 @@ function ref(){
   S=J(A("getStatus"),{});
   var h=J(A("getHist"),[]);
   desenhaTopo();
-  if(tab==="painel")painel(h);
+  if(tab==="painel"){painel(h);desenhaEcra()}
   if(tab==="pedidos")pedidos(h);
   if(tab==="config")config();
   if(tab==="teste"&&S.ultimoTeste)$("tr").textContent=S.ultimoTeste;
   if(tab==="ajuda"&&$("logbox").style.display!=="none")lerLog();
 }
 
+function fixar(){
+  if(S.fixada){
+    var ok=A("desfixarTela",$("pinTela").value);
+    if(ok===true||ok==="true"){$("pinTela").value=""}
+    else alert("PIN errado");
+  }else{
+    A("fixarTela");
+  }
+  setTimeout(ref,700);
+}
+function desenhaEcra(){
+  $("bAcesa").textContent=S.telaAcesa?"☀️ Ecrã sempre ligado: ATIVO (tocar para desativar)":"🌙 Manter o ecrã ligado";
+  $("bFixar").textContent=S.fixada?"🔓 Desafixar a app":"📌 Fixar a app no ecrã";
+  $("pinTelaBox").style.display=(S.fixada&&S.temPin)?"block":"none";
+}
 function desenhaTopo(){
   var p=$("topo");
   if(!S.ativo){p.textContent="Parado";p.className="pill off"}

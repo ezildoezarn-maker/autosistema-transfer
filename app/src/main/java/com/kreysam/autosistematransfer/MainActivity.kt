@@ -27,6 +27,28 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(Bridge(), "Android")
         setContentView(web)
         web.loadUrl("file:///android_asset/index.html")
+        aplicarTela()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        aplicarTela()
+    }
+
+    /** "Manter o ecrã ligado": enquanto a app está à frente, o ecrã não apaga. */
+    private fun aplicarTela() {
+        if (Prefs.get(this, "telaAcesa", "0") == "1") {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun estaFixada(): Boolean = try {
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        am.lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE
+    } catch (e: Exception) {
+        false
     }
 
     @Deprecated("Deprecated in Java")
@@ -74,6 +96,8 @@ class MainActivity : Activity() {
                 .put("aberto", Pin.aberto)
                 .put("telefone", Bot.telefone(c))
                 .put("servidorOk", Bot.base(c).isNotEmpty())
+                .put("telaAcesa", Prefs.get(c, "telaAcesa", "0") == "1")
+                .put("fixada", estaFixada())
                 .toString()
         }
 
@@ -82,6 +106,43 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun getHist(): String = Prefs.get(this@MainActivity, "hist", "[]")
+
+        @JavascriptInterface
+        fun telaAcesa(on: Boolean) {
+            Prefs.set(this@MainActivity, "telaAcesa", if (on) "1" else "0")
+            runOnUiThread { aplicarTela() }
+        }
+
+        /** Fixa a app no ecrã (o Android pede confirmação na primeira vez). */
+        @JavascriptInterface
+        fun fixarTela() {
+            runOnUiThread {
+                try {
+                    startLockTask()
+                } catch (e: Exception) {
+                    Reg.log(this@MainActivity, "Não consegui fixar o ecrã: ${e.message}")
+                }
+            }
+        }
+
+        /** Desafixa. Se houver PIN, tem de estar certo. */
+        @JavascriptInterface
+        fun desfixarTela(pin: String): Boolean {
+            val c = this@MainActivity
+            if (Pin.existe(c)) {
+                val antes = Pin.aberto
+                val ok = Pin.abrir(c, pin.trim())
+                Pin.aberto = antes
+                if (!ok) return false
+            }
+            runOnUiThread {
+                try {
+                    stopLockTask()
+                } catch (e: Exception) {
+                }
+            }
+            return true
+        }
 
         @JavascriptInterface
         fun definirPin(pin: String): Boolean = Pin.definir(this@MainActivity, pin.trim())
