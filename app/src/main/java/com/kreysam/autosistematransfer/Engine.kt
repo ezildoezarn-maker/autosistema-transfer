@@ -52,6 +52,22 @@ object Engine {
 
         val ecra = ligarEcra(ctx)
         try {
+            // liga o ecrã (já feito acima) e desbloqueia, se possível; com PIN/padrão avisa em vez de falhar
+            val svcDesb = UssdAccessibilityService.instance
+            val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            if (km.isKeyguardLocked) {
+                Reg.log(ctx, "🔒 Telefone bloqueado: a tentar desbloquear")
+                Thread.sleep(800)
+                val ok = svcDesb?.desbloquear() ?: false
+                if (!ok) {
+                    return Resultado(
+                        Tipo.AVISO,
+                        "O telefone está bloqueado e não consegui desbloquear (só consigo com o bloqueio 'Deslizar' ou 'Nenhum'; com PIN, padrão ou impressão digital não). Desbloqueie o telefone e use .reabrir"
+                    )
+                }
+                Reg.log(ctx, "🔓 Desbloqueado")
+                Thread.sleep(600)
+            }
             return if (direto.isNotEmpty()) executarDireto(ctx, direto, slot, esperaS, ensaio)
             else executarInterativo(ctx, codigo, passos, slot, esperaS, ensaio, p.mb.toLongOrNull() ?: 0L)
         } finally {

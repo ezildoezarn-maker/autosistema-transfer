@@ -121,6 +121,7 @@ small{color:var(--mut)}
       <button class="s" onclick="A('pedirPermissoes')">Permissões</button>
       <button class="s" onclick="A('abrirAcessibilidade')">Acessibilidade</button>
       <button class="s" onclick="A('pedirIgnorarBateria')">Bateria</button>
+      <button class="s" onclick="A('abrirDadosSegundoPlano')">Dados em 2º plano</button>
       <button class="s" onclick="A('abrirInfoApp')">Info da app</button>
     </div>
   </div>
@@ -181,6 +182,23 @@ small{color:var(--mut)}
       <input id="telefone" inputmode="numeric">
       <label>Consultar o bot a cada (segundos, 1–30)</label>
       <input id="intervalo" inputmode="numeric">
+    </div>
+
+    <div class="card">
+      <h2>Desbloqueio do telefone</h2>
+      <div class="mu" style="font-size:13px">Se o telefone tem bloqueio por PIN, o app pode escrevê-lo sozinho antes de enviar. O PIN fica só neste telefone, não vai para o backup nem para o bot. Funciona só com PIN numérico (não com padrão nem impressão digital) e pode falhar em algumas marcas.</div>
+      <label>PIN do telefone (vazio = não usar)</label>
+      <input id="pinTel" type="password" inputmode="numeric" maxlength="12" autocomplete="off">
+      <button class="s" onclick="guardarPinTel()">Guardar PIN do telefone</button>
+      <span id="pinTelOk" class="ok"></span>
+      <div class="mu" id="pinTelEst" style="font-size:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>Voz</h2>
+      <label>O telefone fala o resultado de cada pedido (ex.: "1024 megabytes enviados com sucesso")</label>
+      <select id="voz"><option value="1">Ligada</option><option value="0">Desligada</option></select>
+      <button class="s" onclick="A('testarVoz')">🔊 Testar voz</button>
     </div>
 
     <div class="card">
@@ -247,6 +265,15 @@ small{color:var(--mut)}
     </ol>
   </div>
   <div class="card">
+    <h2>Acessibilidade que nunca desliga</h2>
+    <div class="mu" style="font-size:13px">O Android pode desligar a acessibilidade (atualizações, falta de memória, poupança de bateria). Para o app a religar sozinho, dê-lhe a permissão especial uma única vez, no Termux, com a Depuração sem fios ligada:<br>
+    <code>pkg install android-tools -y</code><br>
+    <code>adb pair localhost:PORTA</code> (introduza o código de emparelhamento)<br>
+    <code>adb connect localhost:PORTA2</code><br>
+    <code>adb shell pm grant com.kreysam.autosistematransfer android.permission.WRITE_SECURE_SETTINGS</code><br>
+    Depois a linha "Religar acessibilidade sozinho" no Painel passa a ✔ ativo.</div>
+  </div>
+  <div class="card">
     <h2>Estados de um pedido</h2>
     <div class="row"><span><span class="tag ok">Confirmado</span></span><span>A operadora confirmou. O bot foi avisado.</span></div>
     <div class="row"><span><span class="tag er">Falhou</span></span><span>Nada saiu. O bot foi avisado e o cliente recebe a falha.</span></div>
@@ -280,7 +307,7 @@ small{color:var(--mut)}
 </nav>
 
 <script>
-var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo"];
+var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo","voz"];
 var tab="painel",filtro="todos",S={},carregada=false;
 function A(m){try{var a=[].slice.call(arguments,1);return Android[m].apply(Android,a)}catch(e){return ""}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -382,6 +409,8 @@ function painel(h){
   l+='<div class="row"><span>Estado do telefone</span><span>'+sn(S.estado)+'</span></div>';
   l+='<div class="row"><span>Acessibilidade ligada</span><span>'+sn(S.acess)+'</span></div>';
   l+='<div class="row"><span>Sem limite de bateria</span><span>'+sn(S.bateria)+'</span></div>';
+  l+='<div class="row"><span>Dados livres com o ecrã desligado</span><span>'+sn(S.dadosLivres!==false)+'</span></div>';
+  l+='<div class="row"><span>Religar acessibilidade sozinho</span><span>'+(S.religar?'<span class="ok">✔ ativo</span>':'<span class="wa">não (ver Ajuda)</span>')+'</span></div>';
   l+='<div class="row"><span>Servidor configurado</span><span>'+sn(S.servidorOk)+'</span></div>';
   l+='<div class="row"><span>SIMs detetados</span><span>'+esc((S.sims||[]).join(" | ")||"nenhum")+'</span></div>';
   l+='<div class="row"><span>Número no bot</span><span>'+esc(S.telefone||"")+'</span></div>';
@@ -438,7 +467,16 @@ function bkRestaurar(){
   if(r==="ok"){alert("Definições restauradas. Abra com o seu PIN de antes.");carregada=false;ref()}
   else alert(r||"Não foi possível restaurar.");
 }
+function guardarPinTel(){
+  var ok=A("guardarPinTelefone",$("pinTel").value);
+  var g=$("pinTelOk");
+  g.textContent=(ok===true||ok==="true")?" ✔ Guardado":" PIN inválido (mínimo 4 dígitos)";
+  $("pinTel").value="";
+  setTimeout(function(){g.textContent=""},2500);
+  setTimeout(ref,300);
+}
 function carregar(){
+  $("pinTelEst").textContent=S.temPinTel?"PIN do telefone guardado ✔":"Nenhum PIN do telefone guardado.";
   var c=J(A("getConfig"),{});
   CH.forEach(function(k){var e=$(k);if(e)e.value=c[k]==null?"":c[k]});
 }

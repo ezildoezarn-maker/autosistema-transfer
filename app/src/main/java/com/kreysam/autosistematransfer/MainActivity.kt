@@ -59,7 +59,7 @@ class MainActivity : Activity() {
     private val chaves = listOf(
         "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
         "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
-        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo"
+        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz"
     )
 
     override fun onStop() {
@@ -97,6 +97,9 @@ class MainActivity : Activity() {
                 .put("telefone", Bot.telefone(c))
                 .put("servidorOk", Bot.base(c).isNotEmpty())
                 .put("saldos", Saldo.ler(c))
+                .put("religar", Acess.podeReligar(c))
+                .put("temPinTel", Prefs.get(c, "pinTelefone").isNotEmpty())
+                .put("dadosLivres", Rede.dadosLivres(c))
                 .put("telaAcesa", Prefs.get(c, "telaAcesa", "0") == "1")
                 .put("fixada", estaFixada())
                 .toString()
@@ -145,6 +148,21 @@ class MainActivity : Activity() {
             return true
         }
 
+        /** PIN do bloqueio do telefone, só para o app desbloquear antes de enviar. Nunca é devolvido à interface nem entra no backup. */
+        @JavascriptInterface
+        fun guardarPinTelefone(pin: String): Boolean {
+            if (!Pin.aberto) return false
+            val p = pin.filter { it.isDigit() }
+            if (p.isNotEmpty() && p.length < 4) return false
+            Prefs.set(this@MainActivity, "pinTelefone", p)
+            return true
+        }
+
+        @JavascriptInterface
+        fun testarVoz() {
+            Voz.falar(this@MainActivity.applicationContext, "1024 megabytes enviados com sucesso")
+        }
+
         @JavascriptInterface
         fun definirPin(pin: String): Boolean = Pin.definir(this@MainActivity, pin.trim())
 
@@ -177,6 +195,7 @@ class MainActivity : Activity() {
                 .put("exigirSaldo", Prefs.get(c, "exigirSaldo", "0"))
                 .put("tentativas", Prefs.get(c, "tentativas", Def.TENTATIVAS))
                 .put("saldoBaixo", Prefs.get(c, "saldoBaixo", "500"))
+                .put("voz", Prefs.get(c, "voz", "1"))
                 .toString()
         }
 
@@ -258,6 +277,18 @@ class MainActivity : Activity() {
         fun abrirInfoApp() {
             runOnUiThread {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+        }
+
+        /** Ecrã do Android onde se permite ao app usar dados com o ecrã desligado / com a poupança de dados ligada. */
+        @JavascriptInterface
+        fun abrirDadosSegundoPlano() {
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, Uri.parse("package:$packageName")))
+                } catch (e: Exception) {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                }
             }
         }
 

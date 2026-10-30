@@ -93,6 +93,102 @@ object Saldo {
     }
 }
 
+/** Fala os resultados em voz alta (o telefone anuncia cada pedido). */
+object Voz {
+    private var tts: android.speech.tts.TextToSpeech? = null
+    @Volatile private var pronto = false
+    private var pendente: String? = null
+    private val lock = Any()
+
+    fun falar(ctx: Context, texto: String) {
+        if (Prefs.get(ctx, "voz", "1") == "0") return
+        try {
+            synchronized(lock) {
+                if (tts == null) {
+                    pendente = texto
+                    tts = android.speech.tts.TextToSpeech(ctx.applicationContext) { st ->
+                        if (st == android.speech.tts.TextToSpeech.SUCCESS) {
+                            val t = tts
+                            if (t != null) {
+                                val r = t.setLanguage(Locale("pt", "PT"))
+                                if (r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
+                                    t.setLanguage(Locale.getDefault())
+                                }
+                                pronto = true
+                                val p = synchronized(lock) { val x = pendente; pendente = null; x }
+                                if (p != null) t.speak(p, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "v" + System.nanoTime())
+                            }
+                        }
+                    }
+                } else if (pronto) {
+                    tts?.speak(texto, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "v" + System.nanoTime())
+                } else {
+                    pendente = texto
+                }
+            }
+        } catch (e: Exception) {
+        }
+    }
+}
+
+/** Acessibilidade: se o Android a desligar, o app religa-a sozinho (só se a permissão especial foi dada por ADB). */
+object Acess {
+    private var ultimaTentativa = 0L
+
+    fun podeReligar(c: Context): Boolean =
+        c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED
+
+    fun religar(c: Context) {
+        if (UssdAccessibilityService.instance != null) return
+        if (!podeReligar(c)) return
+        val agora = System.currentTimeMillis()
+        if (agora - ultimaTentativa < 15000L) return
+        ultimaTentativa = agora
+        try {
+            val comp = android.content.ComponentName(c, UssdAccessibilityService::class.java).flattenToString()
+            val atual = android.provider.Settings.Secure.getString(c.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+            val lista = atual.split(":").filter { it.isNotEmpty() }
+            // se já está na lista mas o serviço está parado, tira e volta a pôr para o Android o reiniciar
+            if (lista.contains(comp)) {
+                android.provider.Settings.Secure.putString(c.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, lista.filter { it != comp }.joinToString(":"))
+                Thread.sleep(700)
+            }
+            val nova = (lista.filter { it != comp } + comp).joinToString(":")
+            android.provider.Settings.Secure.putString(c.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, nova)
+            android.provider.Settings.Secure.putString(c.contentResolver, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, "1")
+            Reg.log(c, "♻️ Acessibilidade estava desligada: religada automaticamente")
+        } catch (e: Exception) {
+            Reg.log(c, "Não consegui religar a acessibilidade: ${e.message}")
+        }
+    }
+}
+
+/** Diagnóstico da rede: porque é que o Android pode estar a cortar a internet ao app com o ecrã desligado. */
+object Rede {
+    fun dadosLivres(c: Context): Boolean = try {
+        val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        cm.restrictBackgroundStatus != android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+    } catch (e: Exception) {
+        true
+    }
+
+    fun diag(c: Context): String = try {
+        val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val pm = c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val cap = cm.getNetworkCapabilities(cm.activeNetwork)
+        val tipo = when {
+            cap == null -> "sem rede"
+            cap.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            cap.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "dados móveis"
+            else -> "outra"
+        }
+        val net = if (cap != null && cap.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "com internet" else "SEM internet validada"
+        "[rede: $tipo, $net · Doze: ${if (pm.isDeviceIdleMode) "SIM" else "não"} · ecrã: ${if (pm.isInteractive) "ligado" else "desligado"} · poupança de dados: ${if (dadosLivres(c)) "não" else "SIM (bloqueia em 2º plano)"} · bateria livre: ${if (pm.isIgnoringBatteryOptimizations(c.packageName)) "sim" else "NÃO"}]"
+    } catch (e: Exception) {
+        ""
+    }
+}
+
 /** Bateria do telefone (para avisar o bot e o dono). */
 object Bat {
     private fun intent(c: Context): Intent? =

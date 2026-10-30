@@ -21,6 +21,7 @@ class TransferService : Service() {
     private var correr = false
     private var fio: Thread? = null
     private var cpu: PowerManager.WakeLock? = null
+    private var wifi: android.net.wifi.WifiManager.WifiLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -50,6 +51,18 @@ class TransferService : Service() {
         } catch (e: Exception) {
         }
 
+        try {
+            if (wifi == null) {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                @Suppress("DEPRECATION")
+                val l = wm.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "autosistema:wifi")
+                l.setReferenceCounted(false)
+                l.acquire()
+                wifi = l
+            }
+        } catch (e: Exception) {
+        }
+
         if (fio?.isAlive != true) {
             correr = true
             val t = Thread { laco() }
@@ -69,6 +82,12 @@ class TransferService : Service() {
         } catch (e: Exception) {
         }
         cpu = null
+        try {
+            val l = wifi
+            if (l != null && l.isHeld) l.release()
+        } catch (e: Exception) {
+        }
+        wifi = null
         super.onDestroy()
     }
 
@@ -84,6 +103,7 @@ class TransferService : Service() {
         while (correr) {
             var espera = intervaloMs(ctx)
             try {
+                Acess.religar(ctx)
                 Bot.enviarSaida(ctx)
                 if (Prefs.get(ctx, "ativo", "0") == "1") {
                     val problema = Prontidao.problema(ctx)
@@ -110,7 +130,7 @@ class TransferService : Service() {
                             }
                         } else {
                             val msg = "${resp.code} ${resp.body.take(80)}"
-                            if (msg != Estado.ultimoErroRede) Reg.log(ctx, "⚠️ Bot: $msg")
+                            if (msg != Estado.ultimoErroRede) Reg.log(ctx, "⚠️ Bot: $msg ${Rede.diag(ctx)}")
                             Estado.ultimoErroRede = msg
                             val agoraMs = System.currentTimeMillis()
                             if (Estado.semBotDesde == 0L) Estado.semBotDesde = agoraMs
@@ -191,18 +211,21 @@ class TransferService : Service() {
                     Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "ok", r.texto, "pendente")
                     Bot.agendar(ctx, "finalizado", p, "")
                     Saldo.confirmar(ctx, p.sim, p.mb.toLongOrNull() ?: 0L)
+                    Voz.falar(ctx, "${p.mb} megabytes enviados com sucesso")
                     Reg.log(ctx, "✅ ${p.pedidoId}: ${r.texto.replace("\n", " ").take(160)}")
                     Prefs.set(ctx, "ultimoResultado", "✅ ${p.pedidoId} · ${p.mb}MB → ${p.numero}")
                 }
                 Tipo.FALHA -> {
                     Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "falha", r.texto, "pendente")
                     Bot.agendar(ctx, "falha", p, r.texto)
+                    Voz.falar(ctx, "Falha ao enviar ${p.mb} megabytes")
                     Reg.log(ctx, "❌ ${p.pedidoId}: ${r.texto.replace("\n", " ").take(200)}")
                     Prefs.set(ctx, "ultimoResultado", "❌ ${p.pedidoId} · ${r.texto.take(80)}")
                 }
                 Tipo.AVISO -> {
                     Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "aviso", r.texto, "pendente")
                     Bot.agendar(ctx, "aviso", p, r.texto)
+                    Voz.falar(ctx, "Atenção. Pedido de ${p.mb} megabytes em espera")
                     Reg.log(ctx, "⚠️ ${p.pedidoId}: ${r.texto.replace("\n", " ").take(200)} — não enviei nada e NÃO marquei falha; avisei o grupo admin.")
                     Prefs.set(ctx, "ultimoResultado", "⚠️ ${p.pedidoId} · ${r.texto.take(80)}")
                     Avisos.mostrar(ctx, "Pedido em espera", "Pedido ${p.pedidoId} (${p.mb}MB → ${p.numero}): ${r.texto}")
@@ -211,6 +234,7 @@ class TransferService : Service() {
                     Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "incerto", r.texto, "nao")
                     Reg.log(ctx, "❓ ${p.pedidoId} INCERTO: ${r.texto.replace("\n", " ").take(200)} — NÃO avisei o bot. Confirme no telemóvel.")
                     Prefs.set(ctx, "ultimoResultado", "❓ ${p.pedidoId} incerto")
+                    Voz.falar(ctx, "Atenção. Pedido de ${p.mb} megabytes incerto. Confirme no telefone")
                     Avisos.mostrar(
                         ctx, "Pedido incerto: confirme",
                         "Pedido ${p.pedidoId} (${p.mb}MB → ${p.numero}). Não sei se os megas saíram, por isso não avisei o bot. O bot vai alertar o grupo admin passados 3 minutos."

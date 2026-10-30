@@ -164,6 +164,115 @@ class UssdAccessibilityService : AccessibilityService() {
     }
 
     /** Fecha o diálogo (OK / Cancelar) ou, se não houver botão, carrega em "Voltar". */
+    /**
+     * Se o ecrã está bloqueado, tenta desbloquear deslizando para cima.
+     * Só funciona com bloqueio "Deslizar" ou "Nenhum". Com PIN, padrão ou impressão digital NÃO consegue.
+     * Devolve true se o telefone ficou desbloqueado.
+     */
+    fun desbloquear(): Boolean {
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        if (!km.isKeyguardLocked) return true
+        val pin = Prefs.get(applicationContext, "pinTelefone").filter { it.isDigit() }
+        for (tentativa in 0 until 3) {
+            try {
+                val dm = resources.displayMetrics
+                val x = dm.widthPixels / 2f
+                val p = android.graphics.Path()
+                p.moveTo(x, dm.heightPixels * 0.85f)
+                p.lineTo(x, dm.heightPixels * 0.15f)
+                val g = android.accessibilityservice.GestureDescription.Builder()
+                    .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 350))
+                    .build()
+                dispatchGesture(g, null, null)
+            } catch (e: Exception) {
+            }
+            Thread.sleep(1500)
+            if (!km.isKeyguardLocked) return true
+            if (pin.length >= 4 && digitarPin(pin)) {
+                Thread.sleep(1200)
+                if (!km.isKeyguardLocked) return true
+            }
+        }
+        return !km.isKeyguardLocked
+    }
+
+    // ---------- teclado do PIN no ecrã de bloqueio ----------
+
+    private fun raizesBloqueio(): List<AccessibilityNodeInfo> {
+        val l = ArrayList<AccessibilityNodeInfo>()
+        try {
+            val ws = windows
+            if (ws != null) for (w in ws) {
+                val r = w.root ?: continue
+                val pkg = r.packageName?.toString()?.lowercase() ?: ""
+                if (pkg.contains("systemui") || pkg.contains("keyguard") || pkg.contains("lockscreen")) l.add(r)
+            }
+        } catch (e: Exception) {
+        }
+        return l
+    }
+
+    private fun acharNo(n: AccessibilityNodeInfo?, pred: (AccessibilityNodeInfo) -> Boolean, prof: Int = 0): AccessibilityNodeInfo? {
+        if (n == null || prof > 25) return null
+        if (pred(n)) return n
+        for (i in 0 until n.childCount) {
+            val r = acharNo(n.getChild(i), pred, prof + 1)
+            if (r != null) return r
+        }
+        return null
+    }
+
+    private fun clicarNo(n: AccessibilityNodeInfo): Boolean {
+        var x: AccessibilityNodeInfo? = n
+        var i = 0
+        while (x != null && i < 5) {
+            if (x.isClickable && x.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            x = x.parent
+            i++
+        }
+        return false
+    }
+
+    private fun digitarPin(pin: String): Boolean {
+        try {
+            for (c in pin) {
+                var feito = false
+                for (t in 0 until 6) {
+                    for (r in raizesBloqueio()) {
+                        val no = acharNo(r, { n ->
+                            val tx = n.text?.toString()?.trim() ?: ""
+                            val cd = n.contentDescription?.toString()?.trim() ?: ""
+                            val id = n.viewIdResourceName ?: ""
+                            (tx == c.toString() || cd == c.toString()) && (id.contains("key") || id.contains("digit") || n.isClickable || n.parent?.isClickable == true)
+                        })
+                        if (no != null && clicarNo(no)) { feito = true; break }
+                    }
+                    if (feito) break
+                    Thread.sleep(400)
+                }
+                if (!feito) {
+                    Reg.log(applicationContext, "🔒 Não encontrei a tecla '$c' do PIN no ecrã de bloqueio")
+                    return false
+                }
+                Thread.sleep(180)
+            }
+            Thread.sleep(300)
+            // algumas versões do Android precisam de carregar em "Enter"
+            for (r in raizesBloqueio()) {
+                val enter = acharNo(r, { n ->
+                    val id = (n.viewIdResourceName ?: "").lowercase()
+                    val cd = (n.contentDescription?.toString() ?: "").lowercase()
+                    id.contains("key_enter") || id.contains("enter") || cd == "enter" || cd == "entrar" || cd == "confirmar" || cd == "ok"
+                })
+                if (enter != null && clicarNo(enter)) break
+            }
+            return true
+        } catch (e: Exception) {
+            Reg.log(applicationContext, "🔒 Erro ao digitar o PIN: ${e.message}")
+            return false
+        }
+    }
+
     fun fechar(d: Dialogo?) {
         try {
             val b = d?.botoes?.firstOrNull { it.id == "android:id/button1" && FECHAR.matches(Txt.norm(it.texto)) }
