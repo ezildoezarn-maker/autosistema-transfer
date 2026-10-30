@@ -209,6 +209,7 @@ object Engine {
                             return Resultado(Tipo.AVISO, "Não consegui ler os megas disponíveis no ecrã do USSD (SIM${slot + 1}): ${d.texto.replace("\n", " ").take(120)}")
                         }
                     } else {
+                        Saldo.lido(ctx, "SIM${slot + 1}", disp)
                         Reg.log(ctx, "🔎 SIM${slot + 1} tem ${disp.toLong()} MB; o pedido precisa de $mbPedido MB")
                         if (disp < mbPedido.toDouble()) {
                             svc.fechar(d)

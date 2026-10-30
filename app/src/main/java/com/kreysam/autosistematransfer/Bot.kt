@@ -122,6 +122,23 @@ object Bot {
         }
     }
 
+    /** Diz ao bot o saldo de um SIM. Só o valor mais recente de cada SIM fica na fila. */
+    fun agendarSaldo(ctx: Context, sim: String, mb: Double, estimado: Boolean, baixo: Boolean) {
+        synchronized(lockSaida) {
+            val velho = lerSaida(ctx)
+            val arr = JSONArray()
+            for (i in 0 until velho.length()) {
+                val o = velho.getJSONObject(i)
+                if (!(o.optString("tipo") == "saldo" && o.optString("sim") == sim)) arr.put(o)
+            }
+            arr.put(
+                JSONObject().put("tipo", "saldo").put("pedidoId", "").put("sim", sim)
+                    .put("mb", mb).put("estimado", estimado).put("baixo", baixo)
+            )
+            Prefs.set(ctx, "saida", arr.toString())
+        }
+    }
+
     fun pendentes(ctx: Context): Int = synchronized(lockSaida) { lerSaida(ctx).length() }
 
     fun limparSaida(ctx: Context) {
@@ -142,11 +159,16 @@ object Bot {
                 .put("pedidoId", item.optString("pedidoId"))
                 .put("telefone", telNum)
                 .put("simUsado", item.optString("sim"))
+            if (tipo == "saldo") {
+                corpo.put("sim", item.optString("sim")).put("mb", item.optDouble("mb", 0.0))
+                    .put("estimado", item.optBoolean("estimado")).put("baixo", item.optBoolean("baixo"))
+            }
             if (tipo == "falha") corpo.put("motivo", item.optString("motivo"))
             if (tipo == "aviso") corpo.put("texto", item.optString("motivo"))
 
             val caminho = when (tipo) {
                 "falha" -> "/falha"
+                "saldo" -> "/fone/${telefone(ctx)}/saldo"
                 "aviso" -> "/fone/${telefone(ctx)}/aviso"   // só avisa o grupo admin; não mexe no pedido
                 else -> "/finalizado"
             }
@@ -163,6 +185,7 @@ object Bot {
                 Prefs.set(ctx, "saida", a.toString())
             }
             // o bot responde 200 {"ok":false} quando não encontra o pedido (já fechado, reaberto, etc.)
+            if (tipo == "saldo") continue
             val ignorado = r.code in 200..299 && r.body.replace(" ", "").contains("\"ok\":false")
             Hist.botEstado(ctx, item.optString("pedidoId"), if (ignorado) "ignorado" else if (r.code in 200..299) "entregue" else "recusado")
             Reg.log(ctx, "📨 $caminho ${item.optString("pedidoId")} → HTTP ${r.code}")

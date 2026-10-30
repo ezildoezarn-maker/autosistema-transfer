@@ -51,6 +51,48 @@ object Estado {
     @Volatile var avisouBateria: Boolean = false
 }
 
+/** Saldo real (MB) de cada SIM: lido no USSD antes de enviar e descontado depois de um envio confirmado. */
+object Saldo {
+    private val lock = Any()
+
+    fun ler(ctx: Context): org.json.JSONObject = try {
+        org.json.JSONObject(Prefs.get(ctx, "saldos", "{}"))
+    } catch (e: Exception) {
+        org.json.JSONObject()
+    }
+
+    private fun limite(ctx: Context): Long = Prefs.get(ctx, "saldoBaixo", "500").trim().toLongOrNull() ?: 500L
+
+    private fun gravar(ctx: Context, sim: String, mb: Double, estimado: Boolean) {
+        val baixo = synchronized(lock) {
+            val o = ler(ctx)
+            o.put(sim, org.json.JSONObject().put("mb", mb).put("t", System.currentTimeMillis()).put("est", estimado))
+            Prefs.set(ctx, "saldos", o.toString())
+            val l = limite(ctx)
+            l > 0 && mb < l.toDouble()
+        }
+        val chave = "saldoAv_$sim"
+        if (baixo && Prefs.get(ctx, chave) != "1") {
+            Prefs.set(ctx, chave, "1")
+            Avisos.mostrar(ctx, "Saldo baixo ($sim)", "O $sim tem só ${mb.toLong()} MB. Recarregue para não falharem pedidos.")
+        } else if (!baixo) {
+            Prefs.set(ctx, chave, "0")
+        }
+        Bot.agendarSaldo(ctx, sim, mb, estimado, baixo)
+    }
+
+    /** Valor lido no ecrã do USSD (exato na altura da leitura). */
+    fun lido(ctx: Context, sim: String, mb: Double) = gravar(ctx, sim, mb, false)
+
+    /** Depois de um envio confirmado: restante = o que foi lido − o que foi enviado (estimado até à próxima leitura). */
+    fun confirmar(ctx: Context, sim: String, enviado: Long) {
+        if (enviado <= 0) return
+        val atual = synchronized(lock) { ler(ctx).optJSONObject(sim)?.optDouble("mb", -1.0) ?: -1.0 }
+        if (atual < 0) return
+        gravar(ctx, sim, maxOf(0.0, atual - enviado), true)
+    }
+}
+
 /** Bateria do telefone (para avisar o bot e o dono). */
 object Bat {
     private fun intent(c: Context): Intent? =

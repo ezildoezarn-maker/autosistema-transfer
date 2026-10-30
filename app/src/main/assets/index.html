@@ -93,6 +93,12 @@ small{color:var(--mut)}
   </div>
 
   <div class="card">
+    <h2>Saldo dos SIMs</h2>
+    <div id="saldos" class="mu">Ainda sem leitura. Aparece depois do primeiro pedido.</div>
+    <div class="mu" style="font-size:12px;margin-top:6px">Lido no USSD antes de enviar. Depois de um envio confirmado, o restante é calculado (estimado) até à próxima leitura.</div>
+  </div>
+
+  <div class="card">
     <h2>Último pedido</h2>
     <div id="ult" class="mu">Ainda nenhum.</div>
   </div>
@@ -175,6 +181,12 @@ small{color:var(--mut)}
       <input id="telefone" inputmode="numeric">
       <label>Consultar o bot a cada (segundos, 1–30)</label>
       <input id="intervalo" inputmode="numeric">
+    </div>
+
+    <div class="card">
+      <h2>Aviso de saldo baixo</h2>
+      <label>Avisar quando um SIM tiver menos de (MB). 0 = desligado</label>
+      <input id="saldoBaixo" inputmode="numeric">
     </div>
 
     <div class="card">
@@ -268,7 +280,7 @@ small{color:var(--mut)}
 </nav>
 
 <script>
-var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas"];
+var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo"];
 var tab="painel",filtro="todos",S={},carregada=false;
 function A(m){try{var a=[].slice.call(arguments,1);return Android[m].apply(Android,a)}catch(e){return ""}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -339,6 +351,15 @@ function painel(h){
   $("bParar").style.display=S.ativo?"inline-block":"none";
   $("cEmCurso").style.display=S.emCurso?"block":"none";
   $("emCurso").textContent=S.emCurso||"";
+
+  var sl="",SD=S.saldos||{};
+  ["SIM1","SIM2"].forEach(function(k){
+    var x=SD[k];if(!x)return;
+    var mb=Math.round(x.mb),min=Math.max(0,Math.round((Date.now()-x.t)/60000));
+    var quando=min<1?"agora":min<60?"há "+min+" min":min<1440?"há "+Math.round(min/60)+" h":"há "+Math.round(min/1440)+" d";
+    sl+='<div class="row"><span>'+k+'</span><span><b>'+mb.toLocaleString("pt-PT")+' MB</b>'+(x.est?' <small class="wa">(estimado)</small>':'')+' <small class="mu">'+quando+'</small></span></div>';
+  });
+  if(sl)$("saldos").innerHTML=sl;
 
   var d=hoje(),ok=0,er=0,inc=0;
   h.forEach(function(x){

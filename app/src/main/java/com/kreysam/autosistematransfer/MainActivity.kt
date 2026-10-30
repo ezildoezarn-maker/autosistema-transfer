@@ -59,7 +59,7 @@ class MainActivity : Activity() {
     private val chaves = listOf(
         "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
         "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
-        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas"
+        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo"
     )
 
     override fun onStop() {
@@ -96,6 +96,7 @@ class MainActivity : Activity() {
                 .put("aberto", Pin.aberto)
                 .put("telefone", Bot.telefone(c))
                 .put("servidorOk", Bot.base(c).isNotEmpty())
+                .put("saldos", Saldo.ler(c))
                 .put("telaAcesa", Prefs.get(c, "telaAcesa", "0") == "1")
                 .put("fixada", estaFixada())
                 .toString()
@@ -175,6 +176,7 @@ class MainActivity : Activity() {
                 .put("labelSaldo", Prefs.get(c, "labelSaldo"))
                 .put("exigirSaldo", Prefs.get(c, "exigirSaldo", "0"))
                 .put("tentativas", Prefs.get(c, "tentativas", Def.TENTATIVAS))
+                .put("saldoBaixo", Prefs.get(c, "saldoBaixo", "500"))
                 .toString()
         }
 

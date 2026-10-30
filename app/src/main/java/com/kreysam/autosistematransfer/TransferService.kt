@@ -190,6 +190,7 @@ class TransferService : Service() {
                 Tipo.OK -> {
                     Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "ok", r.texto, "pendente")
                     Bot.agendar(ctx, "finalizado", p, "")
+                    Saldo.confirmar(ctx, p.sim, p.mb.toLongOrNull() ?: 0L)
                     Reg.log(ctx, "✅ ${p.pedidoId}: ${r.texto.replace("\n", " ").take(160)}")
                     Prefs.set(ctx, "ultimoResultado", "✅ ${p.pedidoId} · ${p.mb}MB → ${p.numero}")
                 }
