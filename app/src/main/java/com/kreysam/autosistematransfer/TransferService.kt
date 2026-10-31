@@ -17,6 +17,12 @@ import android.os.PowerManager
  */
 class TransferService : Service() {
 
+    companion object {
+        /** true enquanto o ciclo de pedidos está a correr. */
+        @Volatile
+        var vivo = false
+    }
+
     @Volatile
     private var correr = false
     private var fio: Thread? = null
@@ -97,6 +103,15 @@ class TransferService : Service() {
     }
 
     private fun laco() {
+        vivo = true
+        try {
+            lacoInterno()
+        } finally {
+            vivo = false
+        }
+    }
+
+    private fun lacoInterno() {
         val ctx = applicationContext
         recuperarMeio(ctx)
         var parado = ""
@@ -146,6 +161,8 @@ class TransferService : Service() {
                 return
             } catch (e: Exception) {
                 Reg.log(ctx, "Erro: ${e.message}")
+            } catch (e: Throwable) {
+                Reg.log(ctx, "Erro grave: ${e.javaClass.simpleName} ${e.message}")
             }
             try {
                 Thread.sleep(espera)

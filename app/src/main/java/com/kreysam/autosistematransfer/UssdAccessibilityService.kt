@@ -40,6 +40,13 @@ class UssdAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         Reg.log(applicationContext, "♿ Serviço de acessibilidade ligado")
+        // se o app estava "Ligado", garante que o serviço dos pedidos está a correr
+        try {
+            if (Prefs.get(applicationContext, "ativo", "0") == "1" && !TransferService.vivo) {
+                applicationContext.startForegroundService(Intent(applicationContext, TransferService::class.java))
+            }
+        } catch (e: Exception) {
+        }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {

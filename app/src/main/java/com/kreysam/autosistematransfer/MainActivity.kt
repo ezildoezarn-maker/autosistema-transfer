@@ -24,6 +24,7 @@ class MainActivity : Activity() {
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        web.webChromeClient = Caixas()
         web.addJavascriptInterface(Bridge(), "Android")
         setContentView(web)
         web.loadUrl("file:///android_asset/index.html")
@@ -33,6 +34,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         aplicarTela()
+        garantirServico()
     }
 
     /** "Manter o ecrã ligado": enquanto a app está à frente, o ecrã não apaga. */
@@ -49,6 +51,51 @@ class MainActivity : Activity() {
         am.lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE
     } catch (e: Exception) {
         false
+    }
+
+    /** Sem isto o Android ignora confirm()/alert()/prompt() da página (e o botão Parar nunca funcionava). */
+    private inner class Caixas : android.webkit.WebChromeClient() {
+        override fun onJsAlert(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult): Boolean {
+            android.app.AlertDialog.Builder(this@MainActivity)
+                .setMessage(message)
+                .setPositiveButton("OK") { _, _ -> result.confirm() }
+                .setOnCancelListener { result.cancel() }
+                .show()
+            return true
+        }
+
+        override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult): Boolean {
+            android.app.AlertDialog.Builder(this@MainActivity)
+                .setMessage(message)
+                .setPositiveButton("OK") { _, _ -> result.confirm() }
+                .setNegativeButton("Cancelar") { _, _ -> result.cancel() }
+                .setOnCancelListener { result.cancel() }
+                .show()
+            return true
+        }
+
+        override fun onJsPrompt(view: WebView?, url: String?, message: String?, defaultValue: String?, result: android.webkit.JsPromptResult): Boolean {
+            val campo = android.widget.EditText(this@MainActivity)
+            campo.setText(defaultValue ?: "")
+            android.app.AlertDialog.Builder(this@MainActivity)
+                .setMessage(message)
+                .setView(campo)
+                .setPositiveButton("OK") { _, _ -> result.confirm(campo.text.toString()) }
+                .setNegativeButton("Cancelar") { _, _ -> result.cancel() }
+                .setOnCancelListener { result.cancel() }
+                .show()
+            return true
+        }
+    }
+
+    /** Se o dono deixou o app "Ligado" mas o serviço morreu (ex.: ao mexer na acessibilidade), arranca-o outra vez. */
+    private fun garantirServico() {
+        try {
+            if (Prefs.get(this, "ativo", "0") == "1" && !TransferService.vivo) {
+                startForegroundService(Intent(this, TransferService::class.java))
+            }
+        } catch (e: Exception) {
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -72,6 +119,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun getStatus(): String {
             val c = this@MainActivity
+            garantirServico()
             val pm = getSystemService(POWER_SERVICE) as PowerManager
             val agora = System.currentTimeMillis()
             val sims = JSONArray()
