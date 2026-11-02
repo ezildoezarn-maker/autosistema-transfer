@@ -106,7 +106,7 @@ class MainActivity : Activity() {
     private val chaves = listOf(
         "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
         "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
-        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2", "passosNum1", "passosNum2"
+        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2", "passosNum1", "passosNum2", "cobrirUssd"
     )
 
     override fun onStop() {
@@ -169,6 +169,16 @@ class MainActivity : Activity() {
         }
 
         /** Fixa a app no ecrã (o Android pede confirmação na primeira vez). */
+        @JavascriptInterface
+        fun pedirCapa() {
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")))
+                } catch (e: Exception) {
+                }
+            }
+        }
+
         @JavascriptInterface
         fun fixarTela() {
             runOnUiThread {
@@ -274,6 +284,8 @@ class MainActivity : Activity() {
                 .put("voz", Prefs.get(c, "voz", "1"))
                 .put("ussdNum1", Prefs.get(c, "ussdNum1"))
                 .put("ussdNum2", Prefs.get(c, "ussdNum2"))
+                .put("cobrirUssd", Prefs.get(c, "cobrirUssd", "0"))
+                .put("cobrirPode", Capa.pode(c))
                 .put("passosNum1", Prefs.get(c, "passosNum1"))
                 .put("passosNum2", Prefs.get(c, "passosNum2"))
                 .toString()

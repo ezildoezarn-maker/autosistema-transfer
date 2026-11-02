@@ -86,12 +86,15 @@ object Numeros {
         }
 
         // 2.º: USSD configurado para este SIM
-        val codigo = Prefs.get(ctx, "ussdNum${slot + 1}").trim()
+        val eVoda = op.contains("vodacom", true) || op.contains("vodafone", true) || op.equals("vm", true)
+        var codigo = Prefs.get(ctx, "ussdNum${slot + 1}").trim()
+        if (codigo.isEmpty() && eVoda) codigo = "*111#"
         if (codigo.isEmpty()) {
             Reg.log(ctx, "ℹ️ $sim ($op): o Android não deu o número e não há USSD configurado (Definições → Consultar número)")
             return null
         }
-        val passos = Prefs.get(ctx, "passosNum${slot + 1}").lines().map { it.trim() }.filter { it.isNotEmpty() }
+        var passos = Prefs.get(ctx, "passosNum${slot + 1}").lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (passos.isEmpty() && eVoda && Prefs.get(ctx, "ussdNum${slot + 1}").isBlank()) passos = listOf("11", "8", "1")
         Engine.sem.acquire()
         try {
             Reg.log(ctx, "🔍 $sim ($op): a consultar o número com $codigo${if (passos.isNotEmpty()) " + ${passos.size} resposta(s)" else ""}")
@@ -112,7 +115,12 @@ object Numeros {
                 return n
             }
             // consulta por menu: código + respostas
-            val (n, ultimo) = Engine.consultaInterativa(ctx, codigo, passos, slot, 30L) { extrair(it) }
+            val capa = Capa.mostrar(ctx)
+            val (n, ultimo) = try {
+                Engine.consultaInterativa(ctx, codigo, passos, slot, 30L) { extrair(it) }
+            } finally {
+                Capa.esconder(ctx, capa)
+            }
             if (n == null) {
                 Reg.log(ctx, "⚠️ $sim: não encontrei o número no menu. Último ecrã: ${ultimo.replace("\n", " ").take(160)}")
                 return null
