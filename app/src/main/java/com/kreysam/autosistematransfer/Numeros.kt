@@ -91,21 +91,34 @@ object Numeros {
             Reg.log(ctx, "ℹ️ $sim ($op): o Android não deu o número e não há USSD configurado (Definições → Consultar número)")
             return null
         }
+        val passos = Prefs.get(ctx, "passosNum${slot + 1}").lines().map { it.trim() }.filter { it.isNotEmpty() }
         Engine.sem.acquire()
         try {
-            Reg.log(ctx, "🔍 $sim ($op): a consultar o número com $codigo")
-            val r = Ussd.direto(ctx, codigo, slot, 30_000L)
-            if (!r.recebeu) {
-                Reg.log(ctx, "⚠️ $sim: sem resposta ao USSD $codigo (${r.texto.take(100)})")
-                return null
+            Reg.log(ctx, "🔍 $sim ($op): a consultar o número com $codigo${if (passos.isNotEmpty()) " + ${passos.size} resposta(s)" else ""}")
+            if (passos.isEmpty()) {
+                // consulta de um só passo (sem menu)
+                val r = Ussd.direto(ctx, codigo, slot, 30_000L)
+                if (!r.recebeu) {
+                    Reg.log(ctx, "⚠️ $sim: sem resposta ao USSD $codigo (${r.texto.take(100)})")
+                    return null
+                }
+                val n = extrair(r.texto)
+                if (n == null) {
+                    Reg.log(ctx, "⚠️ $sim: não encontrei um número na resposta: ${r.texto.replace("\n", " ").take(160)}")
+                    return null
+                }
+                gravar(ctx, sim, n, op, "USSD")
+                Reg.log(ctx, "📱 $sim ($op): $n (por USSD)")
+                return n
             }
-            val n = extrair(r.texto)
+            // consulta por menu: código + respostas
+            val (n, ultimo) = Engine.consultaInterativa(ctx, codigo, passos, slot, 30L) { extrair(it) }
             if (n == null) {
-                Reg.log(ctx, "⚠️ $sim: não encontrei um número na resposta: ${r.texto.replace("\n", " ").take(160)}")
+                Reg.log(ctx, "⚠️ $sim: não encontrei o número no menu. Último ecrã: ${ultimo.replace("\n", " ").take(160)}")
                 return null
             }
             gravar(ctx, sim, n, op, "USSD")
-            Reg.log(ctx, "📱 $sim ($op): $n (por USSD)")
+            Reg.log(ctx, "📱 $sim ($op): $n (por menu USSD)")
             return n
         } finally {
             Engine.sem.release()

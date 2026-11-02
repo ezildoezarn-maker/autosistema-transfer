@@ -106,7 +106,7 @@ class MainActivity : Activity() {
     private val chaves = listOf(
         "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
         "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
-        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2"
+        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2", "passosNum1", "passosNum2"
     )
 
     override fun onStop() {
@@ -274,6 +274,8 @@ class MainActivity : Activity() {
                 .put("voz", Prefs.get(c, "voz", "1"))
                 .put("ussdNum1", Prefs.get(c, "ussdNum1"))
                 .put("ussdNum2", Prefs.get(c, "ussdNum2"))
+                .put("passosNum1", Prefs.get(c, "passosNum1"))
+                .put("passosNum2", Prefs.get(c, "passosNum2"))
                 .toString()
         }
 

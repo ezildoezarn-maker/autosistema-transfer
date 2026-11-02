@@ -142,6 +142,87 @@ object Engine {
         null
     }
 
+    /**
+     * Consulta por menu de USSD (ex.: código + respostas, uma por linha). Lê cada ecrã e devolve o primeiro texto
+     * em que `procura` encontrar um valor (ex.: o número do cartão). Não envia nada que gaste megas.
+     * Devolve Pair(valor ou null, texto do último ecrã visto).
+     */
+    fun consultaInterativa(
+        ctx: Context, codigo: String, passos: List<String>, slot: Int, esperaS: Long,
+        procura: (String) -> String?
+    ): Pair<String?, String> {
+        val svc = UssdAccessibilityService.instance
+            ?: return Pair(null, "Serviço de acessibilidade desligado")
+        val ecra = ligarEcra(ctx)
+        try {
+            for (i in 0 until 3) {
+                val velho = svc.ler() ?: break
+                svc.fechar(velho)
+                Thread.sleep(700)
+            }
+            val erro = Ussd.discar(ctx, codigo, slot)
+            if (erro != null) return Pair(null, erro)
+
+            var idx = 0
+            var viuVazio = true
+            var ultimaAss = ""
+            var anterior = ""
+            var inicio = System.currentTimeMillis()
+            var ultimoTexto = ""
+            while (true) {
+                if (System.currentTimeMillis() - inicio > esperaS * 1000) {
+                    svc.fechar(svc.ler())
+                    return Pair(null, "Sem resposta do USSD no passo ${idx + 1}. Último ecrã: ${ultimoTexto.take(120)}")
+                }
+                Thread.sleep(400)
+                val d = svc.ler()
+                if (d == null) {
+                    viuVazio = true
+                    anterior = ""
+                    continue
+                }
+                val ass = d.assinatura
+                val estavel = ass == anterior
+                anterior = ass
+                if (!estavel) continue
+                if (ass == ultimaAss && !viuVazio) continue
+
+                ultimoTexto = d.texto
+                Reg.log(ctx, "📟 USSD consulta (${d.pacote}): ${d.texto.replace("\n", " ").take(200)}")
+                val achado = procura(d.texto)
+                if (achado != null) {
+                    svc.fechar(d)
+                    Thread.sleep(500)
+                    return Pair(achado, d.texto)
+                }
+                val terminal = d.input == null || idx >= passos.size
+                if (terminal) {
+                    svc.fechar(d)
+                    Thread.sleep(500)
+                    return Pair(null, d.texto)
+                }
+                if (!svc.escrever(d, passos[idx])) {
+                    svc.fechar(d)
+                    return Pair(null, "Não consegui escrever no campo do USSD (passo ${idx + 1})")
+                }
+                if (!svc.clicarEnviar(d)) {
+                    svc.fechar(d)
+                    return Pair(null, "Não encontrei o botão Enviar do USSD (passo ${idx + 1})")
+                }
+                idx++
+                ultimaAss = ass
+                viuVazio = false
+                anterior = ""
+                inicio = System.currentTimeMillis()
+            }
+        } finally {
+            try {
+                if (ecra != null && ecra.isHeld) ecra.release()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
     private fun executarDireto(ctx: Context, codigo: String, slot: Int, esperaS: Long, ensaio: Boolean): Resultado {
         if (ensaio) {
             return Resultado(Tipo.ENSAIO, "Ensaio: no modo direto não se envia nada. O código seria $codigo no SIM${slot + 1}")

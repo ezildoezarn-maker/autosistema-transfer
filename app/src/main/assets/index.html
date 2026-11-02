@@ -227,10 +227,15 @@ small{color:var(--mut)}
     <div class="card">
       <h2>Consultar o número do SIM</h2>
       <div class="mu" style="font-size:13px">O app tenta primeiro ler o número do Android. Se o cartão não o tiver gravado, usa o código USSD da operadora que puser aqui (cada SIM pode ser de uma operadora). A resposta tem de conter o número do cartão.</div>
-      <label>USSD de consulta do SIM 1 (ex.: o código da sua operadora)</label>
+      <label>SIM 1 — código USSD de consulta</label>
       <input id="ussdNum1" autocapitalize="off" autocomplete="off" placeholder="*...#">
-      <label>USSD de consulta do SIM 2</label>
+      <label>SIM 1 — respostas do menu (uma por linha, deixe vazio se for só o código)</label>
+      <textarea id="passosNum1" placeholder="1&#10;2"></textarea>
+      <label>SIM 2 — código USSD de consulta</label>
       <input id="ussdNum2" autocapitalize="off" autocomplete="off" placeholder="*...#">
+      <label>SIM 2 — respostas do menu (uma por linha)</label>
+      <textarea id="passosNum2"></textarea>
+      <div class="mu" style="font-size:12px">O app responde ao menu passo a passo e procura um número de telemóvel (82 a 87) em cada ecrã. Assim que o encontra, fecha o menu. Se não encontrar, o Registo mostra o último ecrã visto.</div>
     </div>
 
     <div class="card">
@@ -339,7 +344,7 @@ small{color:var(--mut)}
 </nav>
 
 <script>
-var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo","voz","ussdNum1","ussdNum2"];
+var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo","voz","ussdNum1","ussdNum2","passosNum1","passosNum2"];
 var tab="painel",filtro="todos",S={},carregada=false;
 function A(m){try{var a=[].slice.call(arguments,1);return Android[m].apply(Android,a)}catch(e){return ""}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
