@@ -106,7 +106,7 @@ class MainActivity : Activity() {
     private val chaves = listOf(
         "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
         "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
-        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz"
+        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2"
     )
 
     override fun onStop() {
@@ -145,6 +145,9 @@ class MainActivity : Activity() {
                 .put("telefone", Bot.telefone(c))
                 .put("servidorOk", Bot.base(c).isNotEmpty())
                 .put("saldos", Saldo.ler(c))
+                .put("numeros", Numeros.todos(c))
+                .put("fornEstado", Prefs.get(c, "fornEstado"))
+                .put("fornAtivo", Forn.ativo)
                 .put("religar", Acess.podeReligar(c))
                 .put("temPinTel", Prefs.get(c, "pinTelefone").isNotEmpty())
                 .put("dadosLivres", Rede.dadosLivres(c))
@@ -212,6 +215,31 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun consultarNumeros() {
+            Numeros.consultarTodos(this@MainActivity.applicationContext)
+        }
+
+        /** Fornecimento: MB a vários números, sem passar pelo bot. Devolve "ok" ou o motivo. */
+        @JavascriptInterface
+        fun fornecer(sim: String, mb: String, numerosTexto: String): String {
+            val c = this@MainActivity
+            if (Pin.existe(c) && !Pin.aberto) return "Abra as Definições com o PIN primeiro (o fornecimento gasta megas)."
+            if (Forn.ativo) return "Já há um fornecimento em curso."
+            val q = mb.filter { it.isDigit() }
+            if ((q.toLongOrNull() ?: 0L) <= 0L) return "Quantidade de MB inválida."
+            val lista = Forn.numeros(numerosTexto)
+            if (lista.isEmpty()) return "Não encontrei números válidos (9 dígitos a começar por 82 a 87)."
+            if (lista.size > 50) return "Máximo de 50 números de cada vez."
+            Forn.iniciar(c.applicationContext, if (sim == "2") "SIM2" else "SIM1", q, lista)
+            return "ok"
+        }
+
+        @JavascriptInterface
+        fun pararFornecimento() {
+            Forn.cancelar = true
+        }
+
+        @JavascriptInterface
         fun definirPin(pin: String): Boolean = Pin.definir(this@MainActivity, pin.trim())
 
         @JavascriptInterface
@@ -244,6 +272,8 @@ class MainActivity : Activity() {
                 .put("tentativas", Prefs.get(c, "tentativas", Def.TENTATIVAS))
                 .put("saldoBaixo", Prefs.get(c, "saldoBaixo", "500"))
                 .put("voz", Prefs.get(c, "voz", "1"))
+                .put("ussdNum1", Prefs.get(c, "ussdNum1"))
+                .put("ussdNum2", Prefs.get(c, "ussdNum2"))
                 .toString()
         }
 

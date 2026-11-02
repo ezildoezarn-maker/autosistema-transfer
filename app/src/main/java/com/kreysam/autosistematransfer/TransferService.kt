@@ -119,6 +119,7 @@ class TransferService : Service() {
             var espera = intervaloMs(ctx)
             try {
                 Acess.religar(ctx)
+                Numeros.verificarTroca(ctx)
                 Bot.enviarSaida(ctx)
                 if (Prefs.get(ctx, "ativo", "0") == "1") {
                     val problema = Prontidao.problema(ctx)

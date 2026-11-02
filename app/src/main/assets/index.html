@@ -93,10 +93,19 @@ small{color:var(--mut)}
   </div>
 
   <div class="card">
+    <h2>Números dos SIMs</h2>
+    <div id="numeros" class="mu">Ainda não consultado.</div>
+    <button class="s" onclick="A('consultarNumeros');setTimeout(ref,1500)">🔍 Consultar números</button>
+    <div class="mu" style="font-size:12px;margin-top:6px">Também consulta sozinho quando troca um cartão SIM.</div>
+  </div>
+
+  <div class="card">
     <h2>Saldo dos SIMs</h2>
     <div id="saldos" class="mu">Ainda sem leitura. Aparece depois do primeiro pedido.</div>
     <div class="mu" style="font-size:12px;margin-top:6px">Lido no USSD antes de enviar. Depois de um envio confirmado, o restante é calculado (estimado) até à próxima leitura.</div>
   </div>
+
+  <div class="card" id="cFornHoje" style="padding:10px 14px"><div id="fornHoje" class="mu" style="font-size:13px"></div></div>
 
   <div class="card">
     <h2>Último pedido</h2>
@@ -149,6 +158,20 @@ small{color:var(--mut)}
     <div id="tr" style="margin-top:10px"></div>
   </div>
   <div class="card">
+    <h2>Fornecimento (não conta como venda)</h2>
+    <div class="mu" style="font-size:13px">Envia os mesmos MB a vários números a partir de um SIM, <b>sem passar pelo bot</b>. Fica no histórico como fornecimento e não entra nas vendas. Gasta megas de verdade. Abra primeiro as Definições com o PIN.</div>
+    <label>SIM que fornece</label>
+    <select id="fs"><option value="1">SIM 1</option><option value="2">SIM 2</option></select>
+    <label>MB para cada número</label>
+    <input id="fm" inputmode="numeric" value="1024">
+    <label>Números (um por linha, ou separados por vírgula)</label>
+    <textarea id="fn" placeholder="84xxxxxxx&#10;85xxxxxxx"></textarea>
+    <button class="big" onclick="fornecer()">📦 Fornecer</button>
+    <button class="s" onclick="A('pararFornecimento')">⏹ Parar</button>
+    <div id="fe" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
     <h2>Como testar com o bot de verdade</h2>
     <ol class="mu" style="font-size:13px">
       <li>Faça o ensaio aqui até aparecer “Ensaio OK”.</li>
@@ -199,6 +222,15 @@ small{color:var(--mut)}
       <label>O telefone fala o resultado de cada pedido (ex.: "1024 megabytes enviados com sucesso")</label>
       <select id="voz"><option value="1">Ligada</option><option value="0">Desligada</option></select>
       <button class="s" onclick="A('testarVoz')">🔊 Testar voz</button>
+    </div>
+
+    <div class="card">
+      <h2>Consultar o número do SIM</h2>
+      <div class="mu" style="font-size:13px">O app tenta primeiro ler o número do Android. Se o cartão não o tiver gravado, usa o código USSD da operadora que puser aqui (cada SIM pode ser de uma operadora). A resposta tem de conter o número do cartão.</div>
+      <label>USSD de consulta do SIM 1 (ex.: o código da sua operadora)</label>
+      <input id="ussdNum1" autocapitalize="off" autocomplete="off" placeholder="*...#">
+      <label>USSD de consulta do SIM 2</label>
+      <input id="ussdNum2" autocapitalize="off" autocomplete="off" placeholder="*...#">
     </div>
 
     <div class="card">
@@ -307,7 +339,7 @@ small{color:var(--mut)}
 </nav>
 
 <script>
-var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo","voz"];
+var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo","voz","ussdNum1","ussdNum2"];
 var tab="painel",filtro="todos",S={},carregada=false;
 function A(m){try{var a=[].slice.call(arguments,1);return Android[m].apply(Android,a)}catch(e){return ""}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -326,7 +358,7 @@ function ir(t){
 function hoje(){var d=new Date(),p=function(n){return (n<10?"0":"")+n};return p(d.getDate())+"/"+p(d.getMonth()+1)}
 
 function tagSt(st){
-  return {ok:'<span class="tag ok">✅ Confirmado</span>',falha:'<span class="tag er">❌ Falhou</span>',incerto:'<span class="tag wa">❓ Incerto</span>',aviso:'<span class="tag wa">⚠️ Em espera (grupo avisado)</span>',meio:'<span class="tag wa">⚠️ A meio</span>',teste:'<span class="tag mu">🧪 Teste</span>'}[st]||esc(st);
+  return {ok:'<span class="tag ok">✅ Confirmado</span>',falha:'<span class="tag er">❌ Falhou</span>',incerto:'<span class="tag wa">❓ Incerto</span>',aviso:'<span class="tag wa">⚠️ Em espera (grupo avisado)</span>',meio:'<span class="tag wa">⚠️ A meio</span>',teste:'<span class="tag mu">🧪 Teste</span>',forn:'<span class="tag ok">📦 Fornecimento</span>',fornfalha:'<span class="tag wa">⚠️ Fornecimento parado</span>'}[st]||esc(st);
 }
 function tagBot(b){
   return {pendente:'<span class="tag wa">Bot: a avisar…</span>',entregue:'<span class="tag ok">Bot: avisado</span>',recusado:'<span class="tag er">Bot: recusou o aviso</span>',ignorado:'<span class="tag wa">Bot: não encontrou o pedido</span>',nao:'<span class="tag wa">Bot: NÃO avisado</span>',teste:'<span class="tag mu">Bot: não se aplica</span>'}[b]||"";
@@ -340,6 +372,7 @@ function ref(){
   if(tab==="pedidos")pedidos(h);
   if(tab==="config")config();
   if(tab==="teste"&&S.ultimoTeste)$("tr").textContent=S.ultimoTeste;
+  if(tab==="teste")$("fe").textContent=S.fornEstado||"";
   if(tab==="ajuda"&&$("logbox").style.display!=="none")lerLog();
 }
 
@@ -378,6 +411,16 @@ function painel(h){
   $("bParar").style.display=S.ativo?"inline-block":"none";
   $("cEmCurso").style.display=S.emCurso?"block":"none";
   $("emCurso").textContent=S.emCurso||"";
+
+  var nl="",NM=S.numeros||{};
+  ["SIM1","SIM2"].forEach(function(k){
+    var x=NM[k];if(!x)return;
+    nl+='<div class="row"><span>'+k+' <small class="mu">'+esc(x.op||"")+'</small></span><span><b>'+esc(x.num)+'</b> <small class="mu">('+esc(x.via||"")+')</small></span></div>';
+  });
+  if(nl)$("numeros").innerHTML=nl;
+  var fm=0,dh=hoje();
+  h.forEach(function(x){if(x.st==="forn"&&x.h.indexOf(dh)===0)fm+=parseInt(x.mb,10)||0});
+  $("fornHoje").textContent=fm>0?("📦 Fornecido hoje: "+fm.toLocaleString("pt-PT")+" MB (não conta como venda)"):"";
 
   var sl="",SD=S.saldos||{};
   ["SIM1","SIM2"].forEach(function(k){
@@ -419,7 +462,7 @@ function painel(h){
 }
 
 function pedidos(h){
-  var fs=[["todos","Todos"],["ok","✅"],["falha","❌"],["incerto","❓"],["teste","🧪"]];
+  var fs=[["todos","Todos"],["ok","✅"],["falha","❌"],["incerto","❓"],["teste","🧪"],["forn","📦"]];
   $("filtros").innerHTML=fs.map(function(f){return '<button class="'+(filtro===f[0]?"a":"")+'" onclick="filtro=\''+f[0]+'\';ref()">'+f[1]+'</button>'}).join("");
   var l=h.filter(function(x){
     if(filtro==="todos")return true;
@@ -487,6 +530,13 @@ function guardar(){
   var g=$("gok");g.textContent=" ✔ Guardado";
   setTimeout(function(){g.textContent=""},2500);
   setTimeout(ref,300);
+}
+function fornecer(){
+  var l=$("fn").value,m=$("fm").value,sim=$("fs").value;
+  if(!confirm("Vai FORNECER "+m+" MB a cada número da lista, a partir do SIM "+sim+". Isto gasta megas de verdade e não passa pelo bot. Continuar?"))return;
+  var r=A("fornecer",sim,m,l);
+  if(r!=="ok")alert(r);
+  setTimeout(ref,800);
 }
 function testar(){
   var n=$("tn").value,m=$("tm").value,s=$("ts").value,e=$("te").checked;
