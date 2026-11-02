@@ -74,7 +74,9 @@ object Bot {
 
     /** Pergunta ao bot se há um pedido para este telefone. */
     fun proximo(ctx: Context): Pair<Resp, Pedido?> {
-        val r = http(ctx, "GET", "/fone/${telefone(ctx)}/proximo?b=${Bat.nivel(ctx)}&c=${if (Bat.carregando(ctx)) 1 else 0}", null, 8000)
+        val marca = java.net.URLEncoder.encode(android.os.Build.MANUFACTURER ?: "", "UTF-8")
+        val modelo = java.net.URLEncoder.encode(android.os.Build.MODEL ?: "", "UTF-8")
+        val r = http(ctx, "GET", "/fone/${telefone(ctx)}/proximo?b=${Bat.nivel(ctx)}&c=${if (Bat.carregando(ctx)) 1 else 0}&m=$marca&d=$modelo", null, 8000)
         if (r.code !in 200..299) return Pair(r, null)
         return try {
             val o = JSONObject(r.body)
