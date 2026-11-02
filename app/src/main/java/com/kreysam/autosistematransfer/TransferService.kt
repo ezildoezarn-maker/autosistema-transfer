@@ -140,6 +140,11 @@ class TransferService : Service() {
                             Estado.semBotDesde = 0L
                             Estado.avisouSemBot = false
                             avisarBateria(ctx)
+                            if (Bot.comandos.isNotEmpty()) {
+                                val cs = Bot.comandos
+                                Bot.comandos = emptyList()
+                                Comandos.executar(ctx, cs)
+                            }
                             if (pedido != null) {
                                 tratar(ctx, pedido)
                                 espera = 500L

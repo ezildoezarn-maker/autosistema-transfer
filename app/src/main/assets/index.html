@@ -225,6 +225,20 @@ small{color:var(--mut)}
     </div>
 
     <div class="card">
+      <h2>Consultar os MB do SIM</h2>
+      <div class="mu" style="font-size:13px">Usado quando o painel (ou o botão abaixo) pede o saldo. O app responde ao menu e lê o valor em MB/GB depois do texto "Etiqueta do saldo" (a mesma do envio).</div>
+      <label>SIM 1 — código USSD</label>
+      <input id="ussdSaldo1" autocapitalize="off" autocomplete="off" placeholder="*...#">
+      <label>SIM 1 — respostas do menu (uma por linha)</label>
+      <textarea id="passosSaldo1"></textarea>
+      <label>SIM 2 — código USSD</label>
+      <input id="ussdSaldo2" autocapitalize="off" autocomplete="off" placeholder="*...#">
+      <label>SIM 2 — respostas do menu (uma por linha)</label>
+      <textarea id="passosSaldo2"></textarea>
+      <button class="s" onclick="A('consultarSaldos');setTimeout(ref,1500)">📊 Consultar MB agora</button>
+    </div>
+
+    <div class="card">
       <h2>Consultar o número do SIM</h2>
       <div class="mu" style="font-size:13px">O app tenta primeiro ler o número do Android. Se o cartão não o tiver gravado, usa o código USSD da operadora que puser aqui (cada SIM pode ser de uma operadora). A resposta tem de conter o número do cartão.</div>
       <label>SIM 1 — código USSD de consulta</label>
@@ -348,7 +362,7 @@ small{color:var(--mut)}
 </nav>
 
 <script>
-var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo","voz","ussdNum1","ussdNum2","passosNum1","passosNum2","cobrirUssd"];
+var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo","voz","ussdNum1","ussdNum2","passosNum1","passosNum2","cobrirUssd","ussdSaldo1","ussdSaldo2","passosSaldo1","passosSaldo2"];
 var tab="painel",filtro="todos",S={},carregada=false;
 function A(m){try{var a=[].slice.call(arguments,1);return Android[m].apply(Android,a)}catch(e){return ""}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}

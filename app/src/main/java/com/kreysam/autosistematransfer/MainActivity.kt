@@ -106,7 +106,7 @@ class MainActivity : Activity() {
     private val chaves = listOf(
         "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
         "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
-        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2", "passosNum1", "passosNum2", "cobrirUssd"
+        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2", "passosNum1", "passosNum2", "cobrirUssd", "ussdSaldo1", "ussdSaldo2", "passosSaldo1", "passosSaldo2"
     )
 
     override fun onStop() {
@@ -225,6 +225,11 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun consultarSaldos() {
+            Comandos.executar(this@MainActivity.applicationContext, listOf("saldo"))
+        }
+
+        @JavascriptInterface
         fun consultarNumeros() {
             Numeros.consultarTodos(this@MainActivity.applicationContext)
         }
@@ -285,6 +290,10 @@ class MainActivity : Activity() {
                 .put("ussdNum1", Prefs.get(c, "ussdNum1"))
                 .put("ussdNum2", Prefs.get(c, "ussdNum2"))
                 .put("cobrirUssd", Prefs.get(c, "cobrirUssd", "0"))
+                .put("ussdSaldo1", Prefs.get(c, "ussdSaldo1"))
+                .put("ussdSaldo2", Prefs.get(c, "ussdSaldo2"))
+                .put("passosSaldo1", Prefs.get(c, "passosSaldo1"))
+                .put("passosSaldo2", Prefs.get(c, "passosSaldo2"))
                 .put("cobrirPode", Capa.pode(c))
                 .put("passosNum1", Prefs.get(c, "passosNum1"))
                 .put("passosNum2", Prefs.get(c, "passosNum2"))

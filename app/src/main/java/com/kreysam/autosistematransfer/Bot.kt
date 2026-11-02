@@ -63,6 +63,15 @@ object Bot {
         }
     }
 
+    /** Comandos do painel recebidos na última pergunta ("numero", "saldo"). */
+    @Volatile var comandos: List<String> = emptyList()
+
+    /** Diz ao bot que número tem cada SIM. */
+    fun enviarNumeros(ctx: Context) {
+        val r = http(ctx, "POST", "/fone/${telefone(ctx)}/numeros", Numeros.todos(ctx).toString(), 20000)
+        if (r.code !in 200..299) Reg.log(ctx, "⚠️ Não consegui enviar os números ao bot: ${r.code} ${r.body.take(80)}")
+    }
+
     /** Pergunta ao bot se há um pedido para este telefone. */
     fun proximo(ctx: Context): Pair<Resp, Pedido?> {
         val r = http(ctx, "GET", "/fone/${telefone(ctx)}/proximo?b=${Bat.nivel(ctx)}&c=${if (Bat.carregando(ctx)) 1 else 0}", null, 8000)
@@ -78,6 +87,8 @@ object Bot {
                         "Limite: SIM1 ${lim?.opt("sim1") ?: "?"} · SIM2 ${lim?.opt("sim2") ?: "?"}"
                 )
             }
+            val cs = o.optJSONArray("cmds")
+            comandos = if (cs == null) emptyList() else (0 until cs.length()).map { cs.optString(it) }
             val j = o.optJSONObject("job")
             val pedido = if (j == null) null else Pedido(
                 pedidoId = j.optString("pedidoId", ""),
