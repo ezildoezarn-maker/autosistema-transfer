@@ -245,8 +245,8 @@ object Avisos {
                 ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) return
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(NotificationChannel("avisos", "Avisos", NotificationManager.IMPORTANCE_HIGH))
-            val n = Notification.Builder(ctx, "avisos")
+            Compat.canal(nm, "avisos", "Avisos", true)
+            val n = Compat.builder(ctx, "avisos", true)
                 .setContentTitle(titulo)
                 .setContentText(texto)
                 .setStyle(Notification.BigTextStyle().bigText(texto))

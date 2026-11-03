@@ -93,6 +93,17 @@ object Ussd {
         val lista = subs(ctx)
         if (lista.isEmpty()) return RespostaDireta(false, "Nenhum SIM ativo", false)
         val sub = lista.getOrNull(slot) ?: return RespostaDireta(false, "SIM${slot + 1} não está disponível", false)
+        if (Build.VERSION.SDK_INT < 26) return diretoAntigo(ctx, codigo, slot, esperaMs)
+        return diretoApi26(ctx, codigo, sub, esperaMs)
+    }
+
+    /** Android 7: não há resposta direta do USSD; marca e lê o primeiro ecrã pela acessibilidade. */
+    private fun diretoAntigo(ctx: Context, codigo: String, slot: Int, esperaMs: Long): RespostaDireta {
+        val (texto, ultimo) = Engine.consultaInterativa(ctx, codigo, emptyList(), slot, maxOf(5L, esperaMs / 1000)) { it }
+        return if (texto != null) RespostaDireta(true, texto, false) else RespostaDireta(false, ultimo, true)
+    }
+
+    private fun diretoApi26(ctx: Context, codigo: String, sub: android.telephony.SubscriptionInfo, esperaMs: Long): RespostaDireta {
         val base = ctx.getSystemService(TelephonyManager::class.java)
             ?: return RespostaDireta(false, "TelephonyManager indisponível", false)
         val tm = base.createForSubscriptionId(sub.subscriptionId)

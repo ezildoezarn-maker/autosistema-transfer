@@ -43,7 +43,7 @@ class UssdAccessibilityService : AccessibilityService() {
         // se o app estava "Ligado", garante que o serviço dos pedidos está a correr
         try {
             if (Prefs.get(applicationContext, "ativo", "0") == "1" && !TransferService.vivo) {
-                applicationContext.startForegroundService(Intent(applicationContext, TransferService::class.java))
+                Compat.iniciarServico(applicationContext, Intent(applicationContext, TransferService::class.java))
             }
         } catch (e: Exception) {
         }

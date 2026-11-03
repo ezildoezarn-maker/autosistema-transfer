@@ -33,8 +33,8 @@ class TransferService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel("transfer", "Transferências", NotificationManager.IMPORTANCE_LOW))
-        val n: Notification = Notification.Builder(this, "transfer")
+        Compat.canal(nm, "transfer", "Transferências", false)
+        val n: Notification = Compat.builder(this, "transfer", false)
             .setContentTitle("Autosistema Transfer")
             .setContentText("A aguardar pedidos do bot")
             .setSmallIcon(R.drawable.ic_stat)

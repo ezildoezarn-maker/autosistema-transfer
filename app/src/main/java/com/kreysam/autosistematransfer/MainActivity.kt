@@ -92,7 +92,7 @@ class MainActivity : Activity() {
     private fun garantirServico() {
         try {
             if (Prefs.get(this, "ativo", "0") == "1" && !TransferService.vivo) {
-                startForegroundService(Intent(this, TransferService::class.java))
+                Compat.iniciarServico(this, Intent(this, TransferService::class.java))
             }
         } catch (e: Exception) {
         }
@@ -404,7 +404,7 @@ class MainActivity : Activity() {
         fun iniciar() {
             Prefs.set(this@MainActivity, "ativo", "1")
             runOnUiThread {
-                startForegroundService(Intent(this@MainActivity, TransferService::class.java))
+                Compat.iniciarServico(this@MainActivity, Intent(this@MainActivity, TransferService::class.java))
             }
         }
 
