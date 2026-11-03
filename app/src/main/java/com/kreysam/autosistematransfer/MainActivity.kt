@@ -77,6 +77,10 @@ class MainActivity : Activity() {
         override fun onJsPrompt(view: WebView?, url: String?, message: String?, defaultValue: String?, result: android.webkit.JsPromptResult): Boolean {
             val campo = android.widget.EditText(this@MainActivity)
             campo.setText(defaultValue ?: "")
+            // texto muito grande não pode empurrar os botões OK/Cancelar para fora do ecrã
+            campo.maxLines = 6
+            campo.isVerticalScrollBarEnabled = true
+            campo.movementMethod = android.text.method.ScrollingMovementMethod()
             android.app.AlertDialog.Builder(this@MainActivity)
                 .setMessage(message)
                 .setView(campo)

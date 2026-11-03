@@ -28,6 +28,11 @@ nav button.a{color:var(--ac);font-weight:700}
 .ok{color:var(--ok)}.er{color:var(--er)}.wa{color:var(--wa)}.mu{color:var(--mut)}
 label{display:block;font-size:12px;color:var(--mut);margin:10px 0 3px}
 input,textarea,select{width:100%;background:#0c111c;color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:10px;font:inherit}
+#bkModal{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.75);z-index:50;display:none;flex-direction:column;justify-content:center;padding:14px}
+#bkModal .cx{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;display:flex;flex-direction:column;max-height:100%}
+#bkModal textarea{height:32vh;min-height:90px;max-height:32vh;overflow:auto;resize:none;word-break:break-all}
+#bkModal .bt{display:flex;gap:8px;margin-top:10px;flex-shrink:0}
+#bkModal .bt button{flex:1;margin:0}
 textarea{min-height:90px;font-family:monospace;font-size:13px}
 button{background:var(--ac);color:#fff;border:0;border-radius:9px;padding:10px 14px;font:inherit;font-weight:600;margin:6px 6px 0 0}
 button.s{background:#2a3550}button.g{background:#1f8f55}button.r{background:#c0392b}
@@ -527,11 +532,16 @@ function bkCopiar(){
   setTimeout(function(){g.textContent=""},4000);
 }
 function bkRestaurar(){
-  var t=prompt("Cole aqui o backup:");
-  if(!t)return;
+  $("bkTexto").value="";$("bkInfo").textContent="";
+  $("bkModal").style.display="flex";
+}
+function bkFechar(){$("bkModal").style.display="none";$("bkTexto").value=""}
+function bkConfirmar(){
+  var t=$("bkTexto").value.trim();
+  if(!t){$("bkInfo").textContent="Cole primeiro o backup.";return}
   var r=A("restaurarBackup",t);
-  if(r==="ok"){alert("Definições restauradas. Abra com o seu PIN de antes.");carregada=false;ref()}
-  else alert(r||"Não foi possível restaurar.");
+  if(r==="ok"){bkFechar();alert("Definições restauradas. Abra com o seu PIN de antes.");carregada=false;ref()}
+  else $("bkInfo").textContent=r||"Não foi possível restaurar.";
 }
 function guardarPinTel(){
   var ok=A("guardarPinTelefone",$("pinTel").value);
@@ -573,5 +583,17 @@ function lerLog(){
 }
 ref();setInterval(function(){if(!document.hidden&&document.activeElement.tagName!=="INPUT"&&document.activeElement.tagName!=="TEXTAREA")ref()},2500);
 </script>
+<div id="bkModal">
+  <div class="cx">
+    <h2 style="margin:0 0 8px;font-size:14px">Restaurar backup</h2>
+    <div class="mu" style="font-size:13px;margin-bottom:8px">Cole aqui o backup (toque e segure na caixa → Colar). Pode ser muito grande: os botões ficam sempre visíveis.</div>
+    <textarea id="bkTexto" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Cole o backup aqui"></textarea>
+    <div id="bkInfo" class="mu" style="font-size:12px;margin-top:6px"></div>
+    <div class="bt">
+      <button class="g" onclick="bkConfirmar()">Restaurar</button>
+      <button class="s" onclick="bkFechar()">Cancelar</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
