@@ -172,35 +172,72 @@ class UssdAccessibilityService : AccessibilityService() {
 
     /** Fecha o diálogo (OK / Cancelar) ou, se não houver botão, carrega em "Voltar". */
     /**
-     * Se o ecrã está bloqueado, tenta desbloquear deslizando para cima.
-     * Só funciona com bloqueio "Deslizar" ou "Nenhum". Com PIN, padrão ou impressão digital NÃO consegue.
-     * Devolve true se o telefone ficou desbloqueado.
+     * Se o ecrã está bloqueado, tenta desbloquear durante até ~25 s, com várias formas e sem desistir à primeira:
+     *  1) desliza para cima (espera o ecrã "acordar" antes, que é quando muitos telefones ignoram o gesto);
+     *  2) abre um ecrã invisível que pede ao Android para dispensar o bloqueio "Deslizar"/"Nenhum";
+     *  3) desliza mais devagar e mais longe; e se houver PIN guardado, escreve-o no teclado do bloqueio.
+     * Com padrão ou impressão digital NÃO consegue. Devolve true se o telefone ficou desbloqueado.
      */
     fun desbloquear(): Boolean {
         val km = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
         if (!km.isKeyguardLocked) return true
         val pin = Prefs.get(applicationContext, "pinTelefone").filter { it.isDigit() }
-        for (tentativa in 0 until 3) {
-            try {
-                val dm = resources.displayMetrics
-                val x = dm.widthPixels / 2f
-                val p = android.graphics.Path()
-                p.moveTo(x, dm.heightPixels * 0.85f)
-                p.lineTo(x, dm.heightPixels * 0.15f)
-                val g = android.accessibilityservice.GestureDescription.Builder()
-                    .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, 350))
-                    .build()
-                dispatchGesture(g, null, null)
-            } catch (e: Exception) {
+        val fim = System.currentTimeMillis() + 25_000L
+        var tentativa = 0
+        while (km.isKeyguardLocked && System.currentTimeMillis() < fim) {
+            tentativa++
+            Thread.sleep(if (tentativa == 1) 1300L else 700L)   // deixa o ecrã acordar por completo
+            when (tentativa % 3) {
+                1 -> deslizar(350, 0.85f, 0.15f)
+                2 -> abrirDesbloqueio()
+                else -> deslizar(650, 0.95f, 0.08f)
             }
             Thread.sleep(1500)
-            if (!km.isKeyguardLocked) return true
+            if (!km.isKeyguardLocked) break
             if (pin.length >= 4 && digitarPin(pin)) {
                 Thread.sleep(1200)
-                if (!km.isKeyguardLocked) return true
+                if (!km.isKeyguardLocked) break
             }
         }
+        if (!km.isKeyguardLocked) Reg.log(applicationContext, "🔓 Desbloqueado (tentativa $tentativa)")
         return !km.isKeyguardLocked
+    }
+
+    /** Desliza para cima e espera o Android dizer que o gesto terminou. */
+    private fun deslizar(duracaoMs: Long, de: Float, ate: Float) {
+        try {
+            val dm = resources.displayMetrics
+            val x = dm.widthPixels / 2f
+            val p = android.graphics.Path()
+            p.moveTo(x, dm.heightPixels * de)
+            p.lineTo(x, dm.heightPixels * ate)
+            val g = android.accessibilityservice.GestureDescription.Builder()
+                .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(p, 0, duracaoMs))
+                .build()
+            val espera = java.util.concurrent.CountDownLatch(1)
+            val ok = dispatchGesture(g, object : AccessibilityService.GestureResultCallback() {
+                override fun onCompleted(gestureDescription: android.accessibilityservice.GestureDescription?) {
+                    espera.countDown()
+                }
+
+                override fun onCancelled(gestureDescription: android.accessibilityservice.GestureDescription?) {
+                    espera.countDown()
+                }
+            }, null)
+            if (ok) espera.await(3, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (e: Exception) {
+        }
+    }
+
+    /** Abre um ecrã transparente que pede ao Android para dispensar o bloqueio simples. */
+    private fun abrirDesbloqueio() {
+        try {
+            startActivity(
+                Intent(applicationContext, DesbloqueioActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            )
+        } catch (e: Exception) {
+        }
     }
 
     // ---------- teclado do PIN no ecrã de bloqueio ----------
