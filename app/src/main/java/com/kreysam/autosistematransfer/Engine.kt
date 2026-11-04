@@ -57,7 +57,6 @@ object Engine {
             val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
             if (km.isKeyguardLocked) {
                 Reg.log(ctx, "🔒 Telefone bloqueado: a tentar desbloquear")
-                Thread.sleep(800)
                 val ok = svcDesb?.desbloquear() ?: false
                 if (!ok) {
                     return Resultado(
@@ -66,7 +65,7 @@ object Engine {
                     )
                 }
                 Reg.log(ctx, "🔓 Desbloqueado")
-                Thread.sleep(600)
+                Thread.sleep(150)
             }
             return if (direto.isNotEmpty()) executarDireto(ctx, direto, slot, esperaS, ensaio)
             else executarInterativo(ctx, codigo, passos, slot, esperaS, ensaio, p.mb.toLongOrNull() ?: 0L)

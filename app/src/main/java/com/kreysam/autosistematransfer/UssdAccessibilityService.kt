@@ -186,20 +186,29 @@ class UssdAccessibilityService : AccessibilityService() {
         var tentativa = 0
         while (km.isKeyguardLocked && System.currentTimeMillis() < fim) {
             tentativa++
-            Thread.sleep(if (tentativa == 1) 1300L else 700L)   // deixa o ecrã acordar por completo
+            // deixa o ecrã acordar, mas sai logo que o bloqueio desaparecer (não espera tempo fixo)
+            if (esperarAberto(km, if (tentativa == 1) 500L else 300L)) break
             when (tentativa % 3) {
-                1 -> deslizar(350, 0.85f, 0.15f)
+                1 -> deslizar(250, 0.85f, 0.15f)
                 2 -> abrirDesbloqueio()
-                else -> deslizar(650, 0.95f, 0.08f)
+                else -> deslizar(500, 0.95f, 0.08f)
             }
-            Thread.sleep(1500)
-            if (!km.isKeyguardLocked) break
+            if (esperarAberto(km, 1400L)) break
             if (pin.length >= 4 && digitarPin(pin)) {
-                Thread.sleep(1200)
-                if (!km.isKeyguardLocked) break
+                if (esperarAberto(km, 1000L)) break
             }
         }
         if (!km.isKeyguardLocked) Reg.log(applicationContext, "🔓 Desbloqueado (tentativa $tentativa)")
+        return !km.isKeyguardLocked
+    }
+
+    /** Espera até `ms` milissegundos, mas devolve true mal o telefone fique desbloqueado (verifica de 100 em 100 ms). */
+    private fun esperarAberto(km: android.app.KeyguardManager, ms: Long): Boolean {
+        val fim = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < fim) {
+            if (!km.isKeyguardLocked) return true
+            Thread.sleep(100)
+        }
         return !km.isKeyguardLocked
     }
 
