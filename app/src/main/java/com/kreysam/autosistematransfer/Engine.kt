@@ -7,7 +7,13 @@ import java.util.concurrent.Semaphore
 enum class Tipo { OK, FALHA, INCERTO, ENSAIO, AVISO }   // AVISO = não envia nada e NÃO marca falha: só avisa o grupo admin
 
 /** repetir = a falha aconteceu ANTES de qualquer megas sair, por isso é seguro tentar de novo. */
-class Resultado(val tipo: Tipo, val texto: String, val repetir: Boolean = false)
+class Resultado(
+    val tipo: Tipo, val texto: String, val repetir: Boolean = false,
+    /** MB que o SIM tinha ANTES de enviar (lidos no ecrã do USSD), se foi possível ler. */
+    val saldoAntes: Double? = null,
+    /** O último passo (o que envia os megas) chegou a ser enviado? Só então os megas podem ter saído. */
+    val enviouTudo: Boolean = false
+)
 
 /** Verifica se o telefone está pronto para aceitar pedidos. Se não estiver, o app nem vai buscar pedidos ao bot. */
 object Prontidao {
@@ -89,7 +95,7 @@ object Engine {
             n++
             r = executar(ctx, p, false)
         }
-        return if (n > 1) Resultado(r.tipo, "(tentativa $n/$max) ${r.texto}", false) else r
+        return if (n > 1) Resultado(r.tipo, "(tentativa $n/$max) ${r.texto}", false, r.saldoAntes, r.enviouTudo) else r
     }
 
     // ---------- ler os MB disponíveis no ecrã do USSD ----------
@@ -255,6 +261,7 @@ object Engine {
         val antesSaldo = Prefs.get(ctx, "labelSaldo")
         val exigirSaldo = Prefs.get(ctx, "exigirSaldo") == "1"
         var saldoVerificado = false
+        var saldoAntesLido: Double? = null
 
         var idx = 0                 // quantas respostas já enviámos
         var viuVazio = true         // o ecrã ficou sem diálogo desde a última ação?
@@ -266,7 +273,7 @@ object Engine {
             if (System.currentTimeMillis() - inicio > esperaS * 1000) {
                 svc.fechar(svc.ler())
                 return if (idx >= passos.size) {
-                    Resultado(Tipo.INCERTO, "Sem resposta final do USSD depois de enviar o último passo")
+                    Resultado(Tipo.INCERTO, "Sem resposta final do USSD depois de enviar o último passo", false, saldoAntesLido, true)
                 } else {
                     Resultado(
                         Tipo.FALHA,
@@ -305,6 +312,7 @@ object Engine {
                             return Resultado(Tipo.AVISO, "Não consegui ler os megas disponíveis no ecrã do USSD (SIM${slot + 1}): ${d.texto.replace("\n", " ").take(120)}")
                         }
                     } else {
+                        saldoAntesLido = disp
                         Saldo.lido(ctx, "SIM${slot + 1}", disp)
                         Reg.log(ctx, "🔎 SIM${slot + 1} tem ${disp.toLong()} MB; o pedido precisa de $mbPedido MB")
                         if (disp < mbPedido.toDouble()) {
@@ -338,7 +346,8 @@ object Engine {
                 val texto = d.texto
                 svc.fechar(d)
                 Thread.sleep(600)
-                return avaliar(ctx, texto, idx >= passos.size)
+                val r0 = avaliar(ctx, texto, idx >= passos.size)
+                return Resultado(r0.tipo, r0.texto, r0.repetir, saldoAntesLido, idx >= passos.size)
             }
         }
     }

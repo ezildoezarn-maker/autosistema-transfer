@@ -37,6 +37,8 @@ object Def {
 
     // Comparação sem maiúsculas e sem acentos. Basta UMA palavra aparecer.
     const val OK = "sucesso\nsuccess\nefectuad\nefetuad\nconcluid\ntransferiste\nenviaste\nfoi enviado\nrealizada"
+    // Texto do bug da Vodacom (os megas SAEM mas o ecrã diz que não): uma frase por linha, sem acentos/maiúsculas.
+    const val BUG = "transferencia de megas nao permitida\ntranferencia de megas nao permitida\ntens que ficar com um minimo"
     const val ERRO = "insuficiente\nfalhou\nfalha\nerro\ninvalid\nincorrect\nincorret\nnao foi possivel\nnao e possivel\nexcedeu\nindisponivel\ntente novamente\nfailed\nerror\nnao tem\nnao autorizado\nrecusad\nrejeitad"
 }
 

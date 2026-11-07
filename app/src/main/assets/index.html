@@ -202,6 +202,9 @@ small{color:var(--mut)}
   <div id="cfgForm" style="display:none">
     <div class="card">
       <h2>Ligação ao bot</h2>
+      <label>Código de configuração (recebido do dono)</label>
+      <input id="codCfg" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="AS1.xxxxxxxx">
+      <button class="s" onclick="aplicarCodigo()">Aplicar código</button><span id="codOk" class="mu"></span>
       <label>Servidor (endereço do bot)</label>
       <input id="servidor" autocapitalize="off" autocomplete="off">
       <label>Token</label>
@@ -530,6 +533,17 @@ function bkCopiar(){
   var ok=A("copiarBackup");
   g.textContent=(ok===true||ok==="true")?" ✔ Copiado. Cole numa nota.":" Abra as definições primeiro";
   setTimeout(function(){g.textContent=""},4000);
+}
+function aplicarCodigo(){
+  var c=$("codCfg").value.trim(),m=$("codOk");
+  try{
+    if(c.indexOf("AS1.")!==0)throw 0;
+    var b=c.slice(4).replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";
+    var o=JSON.parse(decodeURIComponent(escape(atob(b))));
+    if(!o.s||!/^https?:\/\//.test(o.s))throw 0;
+    $("servidor").value=o.s;$("codCfg").value="";
+    m.className="mu ok";m.textContent=" ✔ Servidor preenchido. Falta o token e guardar.";
+  }catch(e){m.className="mu er";m.textContent=" Código inválido"}
 }
 function bkRestaurar(){
   $("bkTexto").value="";$("bkInfo").textContent="";

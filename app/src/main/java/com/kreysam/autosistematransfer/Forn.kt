@@ -48,6 +48,7 @@ object Forn {
                             ok++
                             Hist.add(ctx, id, num, mb, sim, "fornecimento", "forn", r.texto, "teste")
                             Saldo.confirmar(ctx, sim, mb.toLongOrNull() ?: 0L)
+                            Bot.agendarForn(ctx, id, sim, (mb.toLongOrNull() ?: 0L).toDouble(), num)   // o bot desconta os MB, sem contar venda
                             Reg.log(ctx, "📦 Fornecido $mb MB → $num ($sim)")
                         }
                         else -> {

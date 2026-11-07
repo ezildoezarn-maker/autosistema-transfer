@@ -227,14 +227,28 @@ class TransferService : Service() {
             Prefs.set(ctx, "atual", p.pedidoId)
 
             val invalido = Engine.validar(p)
-            val r = if (invalido != null) Resultado(Tipo.FALHA, invalido) else Engine.executarComRepeticao(ctx, p)
+            var r = if (invalido != null) Resultado(Tipo.FALHA, invalido) else Engine.executarComRepeticao(ctx, p)
+
+            // 🛡️ Bug da Vodacom: os megas saem mas o ecrã diz "Transferencia de megas nao permitida... minimo de 0 MB".
+            // O app já conferiu os MB do SIM antes de enviar (se não chegassem, nem enviava) e chegou ao último passo:
+            // com esse texto, os megas SAÍRAM. Qualquer outra falha continua a ser falha.
+            var bug = false
+            if ((r.tipo == Tipo.FALHA || r.tipo == Tipo.INCERTO) && r.enviouTudo && r.saldoAntes != null &&
+                r.saldoAntes!! >= (p.mb.toLongOrNull() ?: Long.MAX_VALUE).toDouble() &&
+                Prefs.get(ctx, "detetarBug", "1") != "0") {
+                val t = Txt.norm(r.texto)
+                if (Txt.lista(Prefs.get(ctx, "palavrasBug", Def.BUG)).any { t.contains(it) }) {
+                    bug = true
+                    r = Resultado(Tipo.OK, "⚠️ Bug da Vodacom: o USSD disse \"${r.texto.replace("\n", " ").take(90)}\", mas os megas foram enviados (os MB do SIM já tinham sido conferidos).")
+                }
+            }
 
             when (r.tipo) {
                 Tipo.OK -> {
                     Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "ok", r.texto, "pendente")
-                    Bot.agendar(ctx, "finalizado", p, "")
+                    Bot.agendar(ctx, if (bug) "bug" else "finalizado", p, "")
                     Saldo.confirmar(ctx, p.sim, p.mb.toLongOrNull() ?: 0L)
-                    Voz.falar(ctx, "${p.mb} megabytes enviados com sucesso")
+                    Voz.falar(ctx, if (bug) "${p.mb} megabytes enviados, com aviso da Vodacom" else "${p.mb} megabytes enviados com sucesso")
                     Reg.log(ctx, "✅ ${p.pedidoId}: ${r.texto.replace("\n", " ").take(160)}")
                     Prefs.set(ctx, "ultimoResultado", "✅ ${p.pedidoId} · ${p.mb}MB → ${p.numero}")
                 }
