@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId "com.kreysam.autosistematransfer"
-        minSdk 24
+        minSdk 23
         targetSdk 33
         versionCode 26
         versionName "3.8.0"
