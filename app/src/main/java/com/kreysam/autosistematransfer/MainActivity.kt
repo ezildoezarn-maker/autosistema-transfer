@@ -282,7 +282,7 @@ class MainActivity : Activity() {
                 .put("codigo", Prefs.get(c, "codigo", Def.CODIGO))
                 .put("codigoDireto", Prefs.get(c, "codigoDireto"))
                 .put("passosSim1", Prefs.get(c, "passosSim1", Def.PASSOS))
-                .put("passosSim2", Prefs.get(c, "passosSim2", Def.PASSOS))
+                .put("passosSim2", Prefs.get(c, "passosSim2", Def.PASSOS_SIM2))
                 .put("palavrasOk", Prefs.get(c, "palavrasOk", Def.OK))
                 .put("palavrasErro", Prefs.get(c, "palavrasErro", Def.ERRO))
                 .put("timeout", Prefs.get(c, "timeout", Def.TIMEOUT))

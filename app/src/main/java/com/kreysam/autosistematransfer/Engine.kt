@@ -84,7 +84,7 @@ object Engine {
         val brutos = if (plano) {
             if (p.plano == "mensal") Prefs.get(ctx, "passosMensal", Def.PASSOS_MENSAL) else Prefs.get(ctx, "passosSemanal", Def.PASSOS_SEMANAL)
         } else {
-            Prefs.get(ctx, if (slot == 1) "passosSim2" else "passosSim1", Def.PASSOS)
+            Prefs.get(ctx, if (slot == 1) "passosSim2" else "passosSim1")
         }
         val passos = brutos.lines().map { subst(it.trim()) }.filter { it.isNotEmpty() }
         val esperaS = (Prefs.get(ctx, "timeout", Def.TIMEOUT).trim().toLongOrNull() ?: 30L).coerceIn(8L, 120L)

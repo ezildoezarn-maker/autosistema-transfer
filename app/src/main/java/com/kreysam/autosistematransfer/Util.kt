@@ -21,33 +21,48 @@ import java.util.Locale
 /** Configuração guardada no telemóvel. */
 object Prefs {
     private fun sp(c: Context) = c.getSharedPreferences("cfg", Context.MODE_PRIVATE)
-    fun get(c: Context, k: String, d: String = ""): String = sp(c).getString(k, d) ?: d
+    /** Valor gravado; se nunca foi gravado, o padrão de fábrica da chave (Def.PADRAO); senão d. */
+    fun get(c: Context, k: String, d: String = ""): String = sp(c).getString(k, null) ?: Def.PADRAO[k] ?: d
     fun set(c: Context, k: String, v: String) = sp(c).edit().putString(k, v).apply()
 }
 
 /** Valores de fábrica. */
 object Def {
     const val TELEFONE = "3"
-    const val INTERVALO = "3"
+    const val INTERVALO = "1"
     const val CODIGO = "*162#"
-    const val PASSOS = "8\n2\n{mb}\n{numero}"
-    const val TIMEOUT = "30"
+    const val PASSOS = "8\n2\n{mb}\n{numero}\nOk"
+    const val PASSOS_SIM2 = PASSOS
+    const val TIMEOUT = "50"
     const val LER_APOS = "2"      // depois de enviar este nº de respostas, o ecrã mostra os MB disponíveis (0 = não verificar)
     const val TENTATIVAS = "2"
-    // 📅 Planos (pacote semanal/mensal pago com crédito). *162# → 4 (semanal) ou 4,5 (mensal) → pacote → 2 (crédito) → 2 (outro número) → número → 1 (confirmar)
+    // 📅 Planos (pacote semanal/mensal pago com crédito). *162# → 4 (semanal) ou 5 (mensal) → pacote → 2 (crédito) → 2 (outro número) → número → 1 (confirmar)
     // resposta final da Vodacom quando o pacote do plano foi ativado: "O numero ... recebeu uma oferta de dados semanal com 3482MB validos ate ..."
     const val OK_PLANO = "recebeu uma oferta de dados semanal\nrecebeu uma oferta de dados mensal\nrecebeu uma oferta de dados"
     const val PASSOS_SEMANAL = "4\n{opcao}\n2\n2\n{numero}\n1"
-    const val PASSOS_MENSAL = "4\n5\n{opcao}\n2\n2\n{numero}\n1"
+    const val PASSOS_MENSAL = "5\n{opcao}\n2\n2\n{numero}\n1"
     // custo em crédito = nº da opção no menu (uma por linha). Semanal e mensal são os dos ecrãs do USSD.
     const val TABELA_SEMANAL = "30=1\n50=2\n75=3\n100=4\n150=5\n200=6\n300=7"
     const val TABELA_MENSAL = "100=1\n120=2\n200=3\n300=4\n500=5\n1000=6\n1500=7\n2000=8\n2500=9"    // nº total de tentativas quando o USSD trava ANTES do passo final
 
     // Comparação sem maiúsculas e sem acentos. Basta UMA palavra aparecer.
-    const val OK = "sucesso\nsuccess\nefectuad\nefetuad\nconcluid\ntransferiste\nenviaste\nfoi enviado\nrealizada"
+    const val OK = "sucesso\nsuccess\nefectuad\nefetuad\nconcluid\ntransferiste\nenviaste\nfoi enviado\nrealizada\nválido por"
     // Texto do bug da Vodacom (os megas SAEM mas o ecrã diz que não): uma frase por linha, sem acentos/maiúsculas.
     const val BUG = "transferencia de megas nao permitida\ntranferencia de megas nao permitida\ntens que ficar com um minimo"
     const val ERRO = "insuficiente\nfalhou\nfalha\nerro\ninvalid\nincorrect\nincorret\nnao foi possivel\nnao e possivel\nexcedeu\nindisponivel\ntente novamente\nfailed\nerror\nnao tem\nnao autorizado\nrecusad\nrejeitad"
+
+    /** Tudo o que o dono já usa: um telefone novo/instalação nova já vem assim. Só servidor, token, nº do telefone e PIN ficam por preencher. */
+    val PADRAO: Map<String, String> = mapOf(
+        "intervalo" to INTERVALO, "codigo" to CODIGO,
+        "passosSim1" to PASSOS, "passosSim2" to PASSOS_SIM2,
+        "palavrasOk" to OK, "palavrasErro" to ERRO, "palavrasBug" to BUG, "palavrasOkPlano" to OK_PLANO,
+        "timeout" to TIMEOUT, "lerSaldoApos" to LER_APOS, "exigirSaldo" to "0", "tentativas" to TENTATIVAS,
+        "saldoBaixo" to "850", "voz" to "1", "cobrirUssd" to "1",
+        "ussdSaldo1" to "*155#", "passosSaldo1" to "5\n1", "ussdSaldo2" to "*100#",
+        "ussdNum1" to "*125#", "ussdNum2" to "*111#", "passosNum2" to "11\n8\n1",
+        "passosSemanal" to PASSOS_SEMANAL, "passosMensal" to PASSOS_MENSAL,
+        "tabelaSemanal" to TABELA_SEMANAL, "tabelaMensal" to TABELA_MENSAL
+    )
 }
 
 /** Estado em memória (só para mostrar no ecrã). */
