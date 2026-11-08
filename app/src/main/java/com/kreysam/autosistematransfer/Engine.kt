@@ -110,7 +110,7 @@ object Engine {
             else executarInterativo(
                 ctx, codigo, passos, slot, esperaS, ensaio,
                 if (plano) 0L else (p.mb.toLongOrNull() ?: 0L),    // plano: não há MB para conferir
-                if (plano) Prefs.get(ctx, "palavrasOkPlano") else ""
+                if (plano) Def.OK_PLANO + "\n" + Prefs.get(ctx, "palavrasOkPlano") else ""
             )
         } finally {
             try {
