@@ -207,11 +207,14 @@ object Bot {
                 "saldo" -> "/fone/${telefone(ctx)}/saldo"
                 "forn" -> "/fone/${telefone(ctx)}/fornecimento"
                 "aviso" -> "/fone/${telefone(ctx)}/aviso"   // só avisa o grupo admin; não mexe no pedido
+                "bug" -> "/bug"                     // os megas saíram mas a Vodacom mostrou o erro do bug
                 "pacoteok" -> "/pacote-ok"          // plano: o pacote foi ativado
                 "pacotefalha" -> "/pacote-falha"    // plano: o pacote NÃO foi ativado
                 else -> "/finalizado"
             }
-            val r = http(ctx, "POST", caminho, corpo.toString(), 60000)
+            var r = http(ctx, "POST", caminho, corpo.toString(), 60000)
+            // bot sem a rota /bug (versão antiga): usa o /finalizado com a marca de bug, que também funciona
+            if (tipo == "bug" && r.code == 404) r = http(ctx, "POST", "/finalizado", corpo.toString(), 60000)
             // 2xx = entregue. 4xx (menos 408/429) = o bot recusou: não adianta repetir.
             val entregue = r.code in 200..299 || (r.code in 400..499 && r.code != 408 && r.code != 429)
             if (!entregue) {

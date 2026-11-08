@@ -111,7 +111,7 @@ class MainActivity : Activity() {
         "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
         "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
         "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2", "passosNum1", "passosNum2", "cobrirUssd", "ussdSaldo1", "ussdSaldo2", "passosSaldo1", "passosSaldo2",
-        "passosSemanal", "passosMensal", "tabelaSemanal", "tabelaMensal", "palavrasOkPlano"
+        "passosSemanal", "passosMensal", "tabelaSemanal", "tabelaMensal", "palavrasOkPlano", "palavrasBug"
     )
 
     override fun onStop() {
@@ -307,6 +307,7 @@ class MainActivity : Activity() {
                 .put("tabelaSemanal", Prefs.get(c, "tabelaSemanal", Def.TABELA_SEMANAL))
                 .put("tabelaMensal", Prefs.get(c, "tabelaMensal", Def.TABELA_MENSAL))
                 .put("palavrasOkPlano", Prefs.get(c, "palavrasOkPlano"))
+                .put("palavrasBug", Prefs.get(c, "palavrasBug", Def.BUG))
                 .toString()
         }
 

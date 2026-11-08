@@ -297,12 +297,15 @@ class TransferService : Service() {
             // O app já conferiu os MB do SIM antes de enviar (se não chegassem, nem enviava) e chegou ao último passo:
             // com esse texto, os megas SAÍRAM. Qualquer outra falha continua a ser falha.
             var bug = false
-            if ((r.tipo == Tipo.FALHA || r.tipo == Tipo.INCERTO) && r.enviouTudo && r.saldoAntes != null &&
-                r.saldoAntes!! >= (p.mb.toLongOrNull() ?: Long.MAX_VALUE).toDouble() &&
+            // Basta a mensagem da Vodacom estar na lista "Palavras do bug" das Definições (e o app não ter visto que o SIM
+            // tinha poucos MB: nesse caso nem chegava a enviar). Os MB do SIM são conferidos ANTES de enviar.
+            if ((r.tipo == Tipo.FALHA || r.tipo == Tipo.INCERTO) &&
+                (r.saldoAntes == null || r.saldoAntes!! >= (p.mb.toLongOrNull() ?: Long.MAX_VALUE).toDouble()) &&
                 Prefs.get(ctx, "detetarBug", "1") != "0") {
                 val t = Txt.norm(r.texto)
                 if (Txt.lista(Prefs.get(ctx, "palavrasBug", Def.BUG)).any { t.contains(it) }) {
                     bug = true
+                    Reg.log(ctx, "🛡️ ${p.pedidoId}: mensagem de bug da Vodacom reconhecida (MB antes: ${r.saldoAntes?.toLong() ?: "não lidos"})")
                     r = Resultado(Tipo.OK, "⚠️ Bug da Vodacom: o USSD disse \"${r.texto.replace("\n", " ").take(90)}\", mas os megas foram enviados (os MB do SIM já tinham sido conferidos).")
                 }
             }
