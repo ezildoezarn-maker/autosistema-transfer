@@ -56,6 +56,7 @@ object Forn {
                             Reg.log(ctx, "⚠️ Fornecimento parou em $num: ${r.texto.replace("\n", " ").take(160)}")
                             Prefs.set(ctx, "fornEstado", "⚠️ Parou em $num ($ok de $total feitos): ${r.texto.take(120)}")
                             Voz.falar(ctx, "Atenção. Fornecimento parado")
+                            Bot.agendar(ctx, "aviso", p, "Fornecimento parou em $num ($ok de $total feitos): ${r.texto.replace("\n", " ").take(160)}")
                             return@Thread
                         }
                     }

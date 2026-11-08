@@ -12,6 +12,7 @@ object Comandos {
         Thread {
             try {
                 for (t in tipos.distinct()) {
+                    if (t.startsWith("forn:")) { fornecerDoPainel(ctx, t); continue }
                     when (t) {
                         "numero" -> {
                             Reg.log(ctx, "🛰️ Painel pediu: consultar números")
@@ -31,6 +32,23 @@ object Comandos {
                 ocupado = false
             }
         }.start()
+    }
+
+    /** 📦 O painel mandou fornecer MB a uma lista de números: "forn:SIM1:512:841111111,842222222". */
+    private fun fornecerDoPainel(ctx: Context, cmd: String) {
+        val p = cmd.split(":")
+        if (p.size < 4) { Reg.log(ctx, "⚠️ Fornecimento do painel inválido"); return }
+        val sim = if (p[1].uppercase() == "SIM2") "SIM2" else "SIM1"
+        val mb = p[2].filter { it.isDigit() }
+        val lista = Forn.numeros(p[3])
+        if (mb.isEmpty() || lista.isEmpty()) { Reg.log(ctx, "⚠️ Fornecimento do painel sem MB ou sem números"); return }
+        if (Forn.ativo) {
+            Reg.log(ctx, "⚠️ Fornecimento do painel recusado: já há um em curso")
+            Avisos.mostrar(ctx, "Fornecimento recusado", "Já há um fornecimento em curso neste telefone.")
+            return
+        }
+        Reg.log(ctx, "🛰️ Painel pediu: fornecer $mb MB a ${lista.size} número(s) no $sim")
+        Forn.iniciar(ctx, sim, mb, lista)
     }
 
     /** Consulta os MB de um SIM por USSD (código + respostas do menu) e guarda/avisa o bot. */
