@@ -110,7 +110,8 @@ class MainActivity : Activity() {
     private val chaves = listOf(
         "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
         "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
-        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2", "passosNum1", "passosNum2", "cobrirUssd", "ussdSaldo1", "ussdSaldo2", "passosSaldo1", "passosSaldo2"
+        "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2", "passosNum1", "passosNum2", "cobrirUssd", "ussdSaldo1", "ussdSaldo2", "passosSaldo1", "passosSaldo2",
+        "passosSemanal", "passosMensal", "tabelaSemanal", "tabelaMensal", "palavrasOkPlano"
     )
 
     override fun onStop() {
@@ -301,6 +302,11 @@ class MainActivity : Activity() {
                 .put("cobrirPode", Capa.pode(c))
                 .put("passosNum1", Prefs.get(c, "passosNum1"))
                 .put("passosNum2", Prefs.get(c, "passosNum2"))
+                .put("passosSemanal", Prefs.get(c, "passosSemanal", Def.PASSOS_SEMANAL))
+                .put("passosMensal", Prefs.get(c, "passosMensal", Def.PASSOS_MENSAL))
+                .put("tabelaSemanal", Prefs.get(c, "tabelaSemanal", Def.TABELA_SEMANAL))
+                .put("tabelaMensal", Prefs.get(c, "tabelaMensal", Def.TABELA_MENSAL))
+                .put("palavrasOkPlano", Prefs.get(c, "palavrasOkPlano"))
                 .toString()
         }
 

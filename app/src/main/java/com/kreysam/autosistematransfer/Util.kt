@@ -33,7 +33,13 @@ object Def {
     const val PASSOS = "8\n2\n{mb}\n{numero}"
     const val TIMEOUT = "30"
     const val LER_APOS = "2"      // depois de enviar este nº de respostas, o ecrã mostra os MB disponíveis (0 = não verificar)
-    const val TENTATIVAS = "2"    // nº total de tentativas quando o USSD trava ANTES do passo final
+    const val TENTATIVAS = "2"
+    // 📅 Planos (pacote semanal/mensal pago com crédito). *162# → 4 (semanal) ou 4,5 (mensal) → pacote → 2 (crédito) → 2 (outro número) → número → 1 (confirmar)
+    const val PASSOS_SEMANAL = "4\n{opcao}\n2\n2\n{numero}\n1"
+    const val PASSOS_MENSAL = "4\n5\n{opcao}\n2\n2\n{numero}\n1"
+    // custo em crédito = nº da opção no menu (uma por linha). Semanal e mensal são os dos ecrãs do USSD.
+    const val TABELA_SEMANAL = "30=1\n50=2\n75=3\n100=4\n150=5\n200=6\n300=7"
+    const val TABELA_MENSAL = "100=1\n120=2\n200=3\n300=4\n500=5\n1000=6\n1500=7\n2000=8\n2500=9"    // nº total de tentativas quando o USSD trava ANTES do passo final
 
     // Comparação sem maiúsculas e sem acentos. Basta UMA palavra aparecer.
     const val OK = "sucesso\nsuccess\nefectuad\nefetuad\nconcluid\ntransferiste\nenviaste\nfoi enviado\nrealizada"

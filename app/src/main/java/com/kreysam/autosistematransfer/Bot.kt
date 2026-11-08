@@ -12,7 +12,10 @@ class Pedido(
     val numero: String,
     val mb: String,
     val sim: String,
-    val cliente: String
+    val cliente: String,
+    val plano: String = "",   // "semanal" ou "mensal": é a ATIVAÇÃO DO PACOTE de um plano (paga com crédito), não um envio de megas
+    val custo: String = "",   // custo do pacote em crédito (MT)
+    val opcao: String = ""    // nº da opção do pacote no menu do USSD, se o bot a indicar (senão sai da tabela das definições)
 )
 
 /** Conversa com o bot: vai buscar pedidos e devolve o resultado (/finalizado ou /falha). */
@@ -92,12 +95,16 @@ object Bot {
             val cs = o.optJSONArray("cmds")
             comandos = if (cs == null) emptyList() else (0 until cs.length()).map { cs.optString(it) }
             val j = o.optJSONObject("job")
+            val ehPlano = j != null && j.optBoolean("planoPacote", false)
             val pedido = if (j == null) null else Pedido(
                 pedidoId = j.optString("pedidoId", ""),
                 numero = j.optString("numero", "").filter { it.isDigit() }.takeLast(9),
-                mb = (j.opt("quantidadeMB")?.toString() ?: "").substringBefore('.').filter { it.isDigit() },
+                mb = ((if (ehPlano) j.opt("pacoteMB") else j.opt("quantidadeMB"))?.toString() ?: "").substringBefore('.').filter { it.isDigit() },
                 sim = j.optString("simUsado", "SIM1").uppercase().replace(" ", ""),
-                cliente = j.optString("cliente", "")
+                cliente = j.optString("cliente", ""),
+                plano = if (ehPlano) j.optString("tipo", "").lowercase().trim() else "",
+                custo = if (ehPlano) (j.opt("custoCredito")?.toString() ?: "").substringBefore('.').filter { it.isDigit() } else "",
+                opcao = if (ehPlano) j.optString("pacoteCodigo", "").filter { it.isDigit() } else ""
             )
             Pair(r, pedido)
         } catch (e: Exception) {
@@ -191,7 +198,7 @@ object Bot {
             if (tipo == "forn") {
                 corpo.put("sim", item.optString("sim")).put("mb", item.optDouble("mb", 0.0)).put("numero", item.optString("numero"))
             }
-            if (tipo == "falha") corpo.put("motivo", item.optString("motivo"))
+            if (tipo == "falha" || tipo == "pacotefalha") corpo.put("motivo", item.optString("motivo"))
             if (tipo == "bug") corpo.put("bug", true)   // os megas saíram, mas a Vodacom mostrou erro: o bot não conta a transferência
             if (tipo == "aviso") corpo.put("texto", item.optString("motivo"))
 
@@ -200,6 +207,8 @@ object Bot {
                 "saldo" -> "/fone/${telefone(ctx)}/saldo"
                 "forn" -> "/fone/${telefone(ctx)}/fornecimento"
                 "aviso" -> "/fone/${telefone(ctx)}/aviso"   // só avisa o grupo admin; não mexe no pedido
+                "pacoteok" -> "/pacote-ok"          // plano: o pacote foi ativado
+                "pacotefalha" -> "/pacote-falha"    // plano: o pacote NÃO foi ativado
                 else -> "/finalizado"
             }
             val r = http(ctx, "POST", caminho, corpo.toString(), 60000)
@@ -217,7 +226,7 @@ object Bot {
             // o bot responde 200 {"ok":false} quando não encontra o pedido (já fechado, reaberto, etc.)
             if (tipo == "saldo" || tipo == "forn") continue
             val ignorado = r.code in 200..299 && r.body.replace(" ", "").contains("\"ok\":false")
-            Hist.botEstado(ctx, item.optString("pedidoId"), if (ignorado) "ignorado" else if (r.code in 200..299) "entregue" else "recusado")
+            Hist.botEstado(ctx, item.optString("pedidoId") + (if (tipo.startsWith("pacote")) "~pacote" else ""), if (ignorado) "ignorado" else if (r.code in 200..299) "entregue" else "recusado")
             Reg.log(ctx, "📨 $caminho ${item.optString("pedidoId")} → HTTP ${r.code}")
         }
     }

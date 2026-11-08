@@ -218,7 +218,71 @@ class TransferService : Service() {
         return true
     }
 
+    /** 📅 Ativação do pacote de um plano semanal/mensal (paga com crédito). Avisa o bot em /pacote-ok ou /pacote-falha. */
+    private fun tratarPlano(ctx: Context, p: Pedido) {
+        val hid = p.pedidoId + "~pacote"     // o mesmo pedido volta depois como envio de megas: o histórico do pacote é separado
+        val ant = Hist.anterior(ctx, hid)
+        if (ant == "ok") {
+            Hist.add(ctx, hid, p.numero, p.mb, p.sim, p.cliente, "aviso", "Duplicado: o pacote já tinha sido ativado. Só confirmei ao bot.", "pendente")
+            Bot.agendar(ctx, "pacoteok", p, "")
+            Reg.log(ctx, "🔁 ${p.pedidoId} (plano) duplicado: o pacote já estava ativado. Não repeti, confirmei outra vez ao bot.")
+            return
+        }
+        if (ant.isNotEmpty()) {
+            Hist.add(ctx, hid, p.numero, p.mb, p.sim, p.cliente, "aviso", "Duplicado: a ativação anterior ficou incerta. Não repeti por segurança.", "nao")
+            Reg.log(ctx, "🔁 ${p.pedidoId} (plano) duplicado: a ativação anterior ficou incerta. NÃO repeti. Confirme no telemóvel.")
+            Avisos.mostrar(ctx, "Plano repetido bloqueado", "O pedido ${p.pedidoId} chegou outra vez mas a ativação anterior ficou incerta. Não repeti; confirme se o pacote foi ativado.")
+            return
+        }
+        Engine.sem.acquire()
+        try {
+            Reg.log(ctx, "📅 Plano ${p.plano} ${p.pedidoId}: pacote de ${p.mb}MB (${p.custo}MT em crédito) → ${p.numero} (${p.sim})")
+            Estado.emCurso = "${p.pedidoId} · plano ${p.plano} → ${p.numero} (${p.sim})"
+            Prefs.set(ctx, "atual", hid)
+
+            val invalido = Engine.validarPlano(ctx, p)
+            val r = if (invalido != null) Resultado(Tipo.FALHA, invalido) else Engine.executarComRepeticao(ctx, p)
+
+            when (r.tipo) {
+                Tipo.OK -> {
+                    Hist.add(ctx, hid, p.numero, p.mb, p.sim, p.cliente, "ok", r.texto, "pendente")
+                    Bot.agendar(ctx, "pacoteok", p, "")
+                    Voz.falar(ctx, "Pacote ${p.plano} ativado")
+                    Reg.log(ctx, "✅ ${p.pedidoId} (plano): ${r.texto.replace("\n", " ").take(160)}")
+                    Prefs.set(ctx, "ultimoResultado", "✅ ${p.pedidoId} · plano ${p.plano} → ${p.numero}")
+                }
+                Tipo.FALHA -> {
+                    Hist.add(ctx, hid, p.numero, p.mb, p.sim, p.cliente, "falha", r.texto, "pendente")
+                    Bot.agendar(ctx, "pacotefalha", p, r.texto)
+                    Voz.falar(ctx, "Falha ao ativar o pacote ${p.plano}")
+                    Reg.log(ctx, "❌ ${p.pedidoId} (plano): ${r.texto.replace("\n", " ").take(200)}")
+                    Prefs.set(ctx, "ultimoResultado", "❌ ${p.pedidoId} · plano · ${r.texto.take(80)}")
+                }
+                Tipo.AVISO -> {
+                    Hist.add(ctx, hid, p.numero, p.mb, p.sim, p.cliente, "aviso", r.texto, "pendente")
+                    Bot.agendar(ctx, "aviso", p, r.texto)
+                    Reg.log(ctx, "⚠️ ${p.pedidoId} (plano): ${r.texto.replace("\n", " ").take(200)} — não ativei nada; avisei o grupo admin.")
+                    Prefs.set(ctx, "ultimoResultado", "⚠️ ${p.pedidoId} · plano · ${r.texto.take(80)}")
+                    Avisos.mostrar(ctx, "Plano em espera", "Pedido ${p.pedidoId} (plano ${p.plano} → ${p.numero}): ${r.texto}")
+                }
+                else -> {
+                    Hist.add(ctx, hid, p.numero, p.mb, p.sim, p.cliente, "incerto", r.texto, "nao")
+                    Reg.log(ctx, "❓ ${p.pedidoId} (plano) INCERTO: ${r.texto.replace("\n", " ").take(200)} — NÃO avisei o bot. Confirme no telemóvel.")
+                    Prefs.set(ctx, "ultimoResultado", "❓ ${p.pedidoId} plano incerto")
+                    Voz.falar(ctx, "Atenção. Ativação de plano incerta. Confirme no telefone")
+                    Avisos.mostrar(ctx, "Plano incerto: confirme", "Pedido ${p.pedidoId} (plano ${p.plano} → ${p.numero}). Não sei se o pacote foi ativado, por isso não avisei o bot. O bot vai alertar o grupo admin passados 5 minutos.")
+                }
+            }
+        } finally {
+            Estado.emCurso = ""
+            Prefs.set(ctx, "atual", "")
+            Engine.sem.release()
+        }
+        Bot.enviarSaida(ctx)
+    }
+
     private fun tratar(ctx: Context, p: Pedido) {
+        if (p.plano.isNotEmpty()) { tratarPlano(ctx, p); return }
         if (duplicado(ctx, p)) return
         Engine.sem.acquire()
         try {

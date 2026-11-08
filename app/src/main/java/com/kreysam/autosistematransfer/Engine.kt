@@ -47,13 +47,46 @@ object Engine {
         return null
     }
 
+    /** Plano: validação (não há MB; o pacote tem de ter opção no menu). */
+    fun validarPlano(ctx: Context, p: Pedido): String? {
+        if (p.pedidoId.isEmpty()) return "Pedido sem pedidoId"
+        if (p.numero.length != 9) return "Número inválido: '${p.numero}'"
+        if (p.sim != "SIM1" && p.sim != "SIM2") return "SIM desconhecido: '${p.sim}'"
+        if (p.plano != "semanal" && p.plano != "mensal") return "Tipo de plano desconhecido: '${p.plano}'"
+        if (opcaoPlano(ctx, p) == null) {
+            return "Não sei a opção do menu para o pacote de ${p.custo}MT (${p.plano}). Preencha a tabela do ${p.plano} nas Definições (custo=opção) ou indique o código do pacote no .addplano."
+        }
+        return null
+    }
+
+    /** Número da opção do pacote no menu do USSD: a que o bot indicou, ou a da tabela (custo=opção). */
+    fun opcaoPlano(ctx: Context, p: Pedido): String? {
+        if (p.opcao.isNotEmpty()) return p.opcao
+        val mensal = p.plano == "mensal"
+        val tabela = Prefs.get(ctx, if (mensal) "tabelaMensal" else "tabelaSemanal", if (mensal) Def.TABELA_MENSAL else Def.TABELA_SEMANAL)
+        for (l in tabela.lines()) {
+            val partes = l.split("=")
+            if (partes.size == 2 && partes[0].trim() == p.custo) {
+                val o = partes[1].trim().filter { it.isDigit() }
+                return if (o.isEmpty()) null else o
+            }
+        }
+        return null
+    }
+
     fun executar(ctx: Context, p: Pedido, ensaio: Boolean): Resultado {
         val slot = Ussd.slotDe(p.sim)
-        val subst = { s: String -> s.replace("{numero}", p.numero).replace("{mb}", p.mb) }
+        val plano = p.plano.isNotEmpty()
+        val opcao = if (plano) (opcaoPlano(ctx, p) ?: "") else ""
+        val subst = { s: String -> s.replace("{numero}", p.numero).replace("{mb}", p.mb).replace("{opcao}", opcao) }
         val codigo = subst(Prefs.get(ctx, "codigo", Def.CODIGO).trim())
-        val direto = subst(Prefs.get(ctx, "codigoDireto").trim())
-        val passos = Prefs.get(ctx, if (slot == 1) "passosSim2" else "passosSim1", Def.PASSOS)
-            .lines().map { subst(it.trim()) }.filter { it.isNotEmpty() }
+        val direto = if (plano) "" else subst(Prefs.get(ctx, "codigoDireto").trim())
+        val brutos = if (plano) {
+            if (p.plano == "mensal") Prefs.get(ctx, "passosMensal", Def.PASSOS_MENSAL) else Prefs.get(ctx, "passosSemanal", Def.PASSOS_SEMANAL)
+        } else {
+            Prefs.get(ctx, if (slot == 1) "passosSim2" else "passosSim1", Def.PASSOS)
+        }
+        val passos = brutos.lines().map { subst(it.trim()) }.filter { it.isNotEmpty() }
         val esperaS = (Prefs.get(ctx, "timeout", Def.TIMEOUT).trim().toLongOrNull() ?: 30L).coerceIn(8L, 120L)
 
         val ecra = ligarEcra(ctx)
@@ -74,7 +107,11 @@ object Engine {
                 Thread.sleep(150)
             }
             return if (direto.isNotEmpty()) executarDireto(ctx, direto, slot, esperaS, ensaio)
-            else executarInterativo(ctx, codigo, passos, slot, esperaS, ensaio, p.mb.toLongOrNull() ?: 0L)
+            else executarInterativo(
+                ctx, codigo, passos, slot, esperaS, ensaio,
+                if (plano) 0L else (p.mb.toLongOrNull() ?: 0L),    // plano: não há MB para conferir
+                if (plano) Prefs.get(ctx, "palavrasOkPlano") else ""
+            )
         } finally {
             try {
                 if (ecra != null && ecra.isHeld) ecra.release()
@@ -241,7 +278,8 @@ object Engine {
     }
 
     private fun executarInterativo(
-        ctx: Context, codigo: String, passos: List<String>, slot: Int, esperaS: Long, ensaio: Boolean, mbPedido: Long
+        ctx: Context, codigo: String, passos: List<String>, slot: Int, esperaS: Long, ensaio: Boolean, mbPedido: Long,
+        okExtra: String = ""
     ): Resultado {
         val svc = UssdAccessibilityService.instance
             ?: return Resultado(Tipo.FALHA, "Serviço de acessibilidade desligado")
@@ -346,7 +384,7 @@ object Engine {
                 val texto = d.texto
                 svc.fechar(d)
                 Thread.sleep(600)
-                val r0 = avaliar(ctx, texto, idx >= passos.size)
+                val r0 = avaliar(ctx, texto, idx >= passos.size, okExtra)
                 return Resultado(r0.tipo, r0.texto, r0.repetir, saldoAntesLido, idx >= passos.size)
             }
         }
@@ -359,9 +397,9 @@ object Engine {
      *  - nenhuma ou as duas                -> se o último passo já tinha sido enviado, INCERTO (os megas podem ter saído:
      *                                         o app NÃO avisa o bot, quem decide é o administrador); senão FALHA (nada saiu).
      */
-    fun avaliar(ctx: Context, texto: String, todosPassosEnviados: Boolean): Resultado {
+    fun avaliar(ctx: Context, texto: String, todosPassosEnviados: Boolean, okExtra: String = ""): Resultado {
         val t = Txt.norm(texto)
-        val ok = Txt.lista(Prefs.get(ctx, "palavrasOk", Def.OK)).any { t.contains(it) }
+        val ok = Txt.lista(Prefs.get(ctx, "palavrasOk", Def.OK) + "\n" + okExtra).any { t.contains(it) }
         val er = Txt.lista(Prefs.get(ctx, "palavrasErro", Def.ERRO)).any { t.contains(it) }
         return when {
             ok && !er -> Resultado(Tipo.OK, texto)
