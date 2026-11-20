@@ -236,7 +236,7 @@ class TransferService : Service() {
         }
         Engine.sem.acquire()
         try {
-            Reg.log(ctx, "📅 Plano ${p.plano} ${p.pedidoId}: pacote de ${p.mb}MB (${p.custo}MT em crédito) → ${p.numero} (${p.sim})")
+            Reg.log(ctx, if (p.plano == "saldo") "💳 Saldo ${p.pedidoId}: ${p.custo}MT → ${p.numero} (${p.sim})" else "📅 Plano ${p.plano} ${p.pedidoId}: pacote de ${p.mb}MB (${p.custo}MT em crédito) → ${p.numero} (${p.sim})")
             Estado.emCurso = "${p.pedidoId} · plano ${p.plano} → ${p.numero} (${p.sim})"
             Prefs.set(ctx, "atual", hid)
 
@@ -247,14 +247,14 @@ class TransferService : Service() {
                 Tipo.OK -> {
                     Hist.add(ctx, hid, p.numero, p.mb, p.sim, p.cliente, "ok", r.texto, "pendente")
                     Bot.agendar(ctx, "pacoteok", p, "")
-                    Voz.falar(ctx, "Pacote ${p.plano} ativado")
+                    Voz.falar(ctx, if (p.plano == "saldo") "Saldo enviado" else "Pacote ${p.plano} ativado")
                     Reg.log(ctx, "✅ ${p.pedidoId} (plano): ${r.texto.replace("\n", " ").take(160)}")
                     Prefs.set(ctx, "ultimoResultado", "✅ ${p.pedidoId} · plano ${p.plano} → ${p.numero}")
                 }
                 Tipo.FALHA -> {
                     Hist.add(ctx, hid, p.numero, p.mb, p.sim, p.cliente, "falha", r.texto, "pendente")
                     Bot.agendar(ctx, "pacotefalha", p, r.texto)
-                    Voz.falar(ctx, "Falha ao ativar o pacote ${p.plano}")
+                    Voz.falar(ctx, if (p.plano == "saldo") "Falha ao enviar saldo" else "Falha ao ativar o pacote ${p.plano}")
                     Reg.log(ctx, "❌ ${p.pedidoId} (plano): ${r.texto.replace("\n", " ").take(200)}")
                     Prefs.set(ctx, "ultimoResultado", "❌ ${p.pedidoId} · plano · ${r.texto.take(80)}")
                 }

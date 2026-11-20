@@ -52,6 +52,11 @@ object Engine {
         if (p.pedidoId.isEmpty()) return "Pedido sem pedidoId"
         if (p.numero.length != 9) return "Número inválido: '${p.numero}'"
         if (p.sim != "SIM1" && p.sim != "SIM2") return "SIM desconhecido: '${p.sim}'"
+        if (p.plano == "saldo") {
+            val v = p.custo.toLongOrNull()
+            if (v == null || v <= 0) return "Valor de saldo inválido: '${p.custo}'"
+            return null
+        }
         if (p.plano != "semanal" && p.plano != "mensal") return "Tipo de plano desconhecido: '${p.plano}'"
         if (opcaoPlano(ctx, p) == null) {
             return "Não sei a opção do menu para o pacote de ${p.custo}MT (${p.plano}). Preencha a tabela do ${p.plano} nas Definições (custo=opção) ou indique o código do pacote no .addplano."
@@ -78,10 +83,13 @@ object Engine {
         val slot = Ussd.slotDe(p.sim)
         val plano = p.plano.isNotEmpty()
         val opcao = if (plano) (opcaoPlano(ctx, p) ?: "") else ""
-        val subst = { s: String -> s.replace("{numero}", p.numero).replace("{mb}", p.mb).replace("{opcao}", opcao) }
-        val codigo = subst(Prefs.get(ctx, "codigo", Def.CODIGO).trim())
+        val saldoEnv = p.plano == "saldo"
+        val subst = { s: String -> s.replace("{numero}", p.numero).replace("{mb}", p.mb).replace("{opcao}", opcao).replace("{valor}", p.custo) }
+        val codigo = subst(if (saldoEnv) Prefs.get(ctx, "codigoEnvSaldo", Def.CODIGO_ENVSALDO).trim() else Prefs.get(ctx, "codigo", Def.CODIGO).trim())
         val direto = if (plano) "" else subst(Prefs.get(ctx, "codigoDireto").trim())
-        val brutos = if (plano) {
+        val brutos = if (saldoEnv) {
+            Prefs.get(ctx, "passosEnvSaldo", Def.PASSOS_ENVSALDO)
+        } else if (plano) {
             if (p.plano == "mensal") Prefs.get(ctx, "passosMensal", Def.PASSOS_MENSAL) else Prefs.get(ctx, "passosSemanal", Def.PASSOS_SEMANAL)
         } else {
             Prefs.get(ctx, if (slot == 1) "passosSim2" else "passosSim1")
@@ -110,7 +118,7 @@ object Engine {
             else executarInterativo(
                 ctx, codigo, passos, slot, esperaS, ensaio,
                 if (plano) 0L else (p.mb.toLongOrNull() ?: 0L),    // plano: não há MB para conferir
-                if (plano) Def.OK_PLANO + "\n" + Prefs.get(ctx, "palavrasOkPlano") else ""
+                if (saldoEnv) Prefs.get(ctx, "palavrasOkEnvSaldo", Def.OK_ENVSALDO) else if (plano) Def.OK_PLANO + "\n" + Prefs.get(ctx, "palavrasOkPlano") else ""
             )
         } finally {
             try {
@@ -351,7 +359,7 @@ object Engine {
                         }
                     } else {
                         saldoAntesLido = disp
-                        Saldo.lido(ctx, "SIM${slot + 1}", disp)
+                        Saldo.lido(ctx, "SIM${slot + 1}", disp, d.texto)
                         Reg.log(ctx, "🔎 SIM${slot + 1} tem ${disp.toLong()} MB; o pedido precisa de $mbPedido MB")
                         if (disp < mbPedido.toDouble()) {
                             svc.fechar(d)

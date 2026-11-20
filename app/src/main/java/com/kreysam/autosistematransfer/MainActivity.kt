@@ -111,7 +111,7 @@ class MainActivity : Activity() {
         "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
         "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
         "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2", "passosNum1", "passosNum2", "cobrirUssd", "ussdSaldo1", "ussdSaldo2", "passosSaldo1", "passosSaldo2",
-        "passosSemanal", "passosMensal", "tabelaSemanal", "tabelaMensal", "palavrasOkPlano", "palavrasBug"
+        "passosSemanal", "passosMensal", "tabelaSemanal", "tabelaMensal", "palavrasOkPlano", "palavrasBug", "codigoEnvSaldo", "passosEnvSaldo", "palavrasOkEnvSaldo"
     )
 
     override fun onStop() {
@@ -308,6 +308,9 @@ class MainActivity : Activity() {
                 .put("tabelaMensal", Prefs.get(c, "tabelaMensal", Def.TABELA_MENSAL))
                 .put("palavrasOkPlano", Prefs.get(c, "palavrasOkPlano"))
                 .put("palavrasBug", Prefs.get(c, "palavrasBug", Def.BUG))
+                .put("codigoEnvSaldo", Prefs.get(c, "codigoEnvSaldo", Def.CODIGO_ENVSALDO))
+                .put("passosEnvSaldo", Prefs.get(c, "passosEnvSaldo", Def.PASSOS_ENVSALDO))
+                .put("palavrasOkEnvSaldo", Prefs.get(c, "palavrasOkEnvSaldo", Def.OK_ENVSALDO))
                 .toString()
         }
 

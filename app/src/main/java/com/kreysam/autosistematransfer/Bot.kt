@@ -103,7 +103,7 @@ object Bot {
                 sim = j.optString("simUsado", "SIM1").uppercase().replace(" ", ""),
                 cliente = j.optString("cliente", ""),
                 plano = if (ehPlano) j.optString("tipo", "").lowercase().trim() else "",
-                custo = if (ehPlano) (j.opt("custoCredito")?.toString() ?: "").substringBefore('.').filter { it.isDigit() } else "",
+                custo = if (ehPlano) ((if (j.optString("tipo") == "saldo") j.opt("creditoMT") else j.opt("custoCredito"))?.toString() ?: "").substringBefore('.').filter { it.isDigit() } else "",
                 opcao = if (ehPlano) j.optString("pacoteCodigo", "").filter { it.isDigit() } else ""
             )
             Pair(r, pedido)
@@ -143,7 +143,7 @@ object Bot {
     }
 
     /** Diz ao bot o saldo de um SIM. Só o valor mais recente de cada SIM fica na fila. */
-    fun agendarSaldo(ctx: Context, sim: String, mb: Double, estimado: Boolean, baixo: Boolean) {
+    fun agendarSaldo(ctx: Context, sim: String, mb: Double, estimado: Boolean, baixo: Boolean, texto: String = "") {
         synchronized(lockSaida) {
             val velho = lerSaida(ctx)
             val arr = JSONArray()
@@ -153,7 +153,7 @@ object Bot {
             }
             arr.put(
                 JSONObject().put("tipo", "saldo").put("pedidoId", "").put("sim", sim)
-                    .put("mb", mb).put("estimado", estimado).put("baixo", baixo)
+                    .put("mb", mb).put("estimado", estimado).put("baixo", baixo).put("texto", texto.take(500))
             )
             Prefs.set(ctx, "saida", arr.toString())
         }
@@ -194,6 +194,7 @@ object Bot {
             if (tipo == "saldo") {
                 corpo.put("sim", item.optString("sim")).put("mb", item.optDouble("mb", 0.0))
                     .put("estimado", item.optBoolean("estimado")).put("baixo", item.optBoolean("baixo"))
+                    .put("texto", item.optString("texto"))
             }
             if (tipo == "forn") {
                 corpo.put("sim", item.optString("sim")).put("mb", item.optDouble("mb", 0.0)).put("numero", item.optString("numero"))

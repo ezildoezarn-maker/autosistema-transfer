@@ -76,7 +76,7 @@ object Comandos {
                 Reg.log(ctx, "⚠️ $sim: não encontrei os MB. Último ecrã: ${ultimo.replace("\n", " ").take(160)}")
                 return null
             }
-            Saldo.lido(ctx, sim, mb)
+            Saldo.lido(ctx, sim, mb, ultimo)   // o texto do ecrã leva a validade ("Mensal: 868MB/15-Nov")
             Reg.log(ctx, "📊 $sim: ${mb.toLong()} MB")
             return mb
         } finally {

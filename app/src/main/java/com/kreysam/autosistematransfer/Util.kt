@@ -42,6 +42,10 @@ object Def {
     const val PASSOS_SEMANAL = "4\n{opcao}\n2\n2\n{numero}\n1"
     const val PASSOS_MENSAL = "5\n{opcao}\n2\n2\n{numero}\n1"
     // custo em crédito = nº da opção no menu (uma por linha). Semanal e mensal são os dos ecrãs do USSD.
+    // 💳 Enviar SALDO (crédito) a um número: *111# → 11 (Serviços) → 4 (Transferir Crédito) → "valor ESPAÇO número"
+    const val CODIGO_ENVSALDO = "*111#"
+    const val PASSOS_ENVSALDO = "11\n4\n{valor} {numero}"
+    const val OK_ENVSALDO = "sucesso\nefectuad\nefetuad\nconcluid\ntransferiste\ntransferido\nenviaste\nrealizad\nrecebeu"
     const val TABELA_SEMANAL = "30=1\n50=2\n75=3\n100=4\n150=5\n200=6\n300=7"
     const val TABELA_MENSAL = "100=1\n120=2\n200=3\n300=4\n500=5\n1000=6\n1500=7\n2000=8\n2500=9"    // nº total de tentativas quando o USSD trava ANTES do passo final
 
@@ -61,7 +65,8 @@ object Def {
         "ussdSaldo1" to "*155#", "passosSaldo1" to "5\n1", "ussdSaldo2" to "*100#",
         "ussdNum1" to "*125#", "ussdNum2" to "*111#", "passosNum2" to "11\n8\n1",
         "passosSemanal" to PASSOS_SEMANAL, "passosMensal" to PASSOS_MENSAL,
-        "tabelaSemanal" to TABELA_SEMANAL, "tabelaMensal" to TABELA_MENSAL
+        "tabelaSemanal" to TABELA_SEMANAL, "tabelaMensal" to TABELA_MENSAL,
+        "codigoEnvSaldo" to CODIGO_ENVSALDO, "passosEnvSaldo" to PASSOS_ENVSALDO, "palavrasOkEnvSaldo" to OK_ENVSALDO
     )
 }
 
@@ -88,7 +93,7 @@ object Saldo {
 
     private fun limite(ctx: Context): Long = Prefs.get(ctx, "saldoBaixo", "500").trim().toLongOrNull() ?: 500L
 
-    private fun gravar(ctx: Context, sim: String, mb: Double, estimado: Boolean) {
+    private fun gravar(ctx: Context, sim: String, mb: Double, estimado: Boolean, texto: String = "") {
         val baixo = synchronized(lock) {
             val o = ler(ctx)
             o.put(sim, org.json.JSONObject().put("mb", mb).put("t", System.currentTimeMillis()).put("est", estimado))
@@ -103,11 +108,11 @@ object Saldo {
         } else if (!baixo) {
             Prefs.set(ctx, chave, "0")
         }
-        Bot.agendarSaldo(ctx, sim, mb, estimado, baixo)
+        Bot.agendarSaldo(ctx, sim, mb, estimado, baixo, texto)
     }
 
     /** Valor lido no ecrã do USSD (exato na altura da leitura). */
-    fun lido(ctx: Context, sim: String, mb: Double) = gravar(ctx, sim, mb, false)
+    fun lido(ctx: Context, sim: String, mb: Double, texto: String = "") = gravar(ctx, sim, mb, false, texto)
 
     /** Depois de um envio confirmado: restante = o que foi lido − o que foi enviado (estimado até à próxima leitura). */
     fun confirmar(ctx: Context, sim: String, enviado: Long) {
