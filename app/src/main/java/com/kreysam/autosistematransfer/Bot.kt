@@ -199,12 +199,13 @@ object Bot {
             if (tipo == "forn") {
                 corpo.put("sim", item.optString("sim")).put("mb", item.optDouble("mb", 0.0)).put("numero", item.optString("numero"))
             }
-            if (tipo == "falha" || tipo == "pacotefalha") corpo.put("motivo", item.optString("motivo"))
+            if (tipo == "falha" || tipo == "pacotefalha" || tipo == "limite") corpo.put("motivo", item.optString("motivo"))
             if (tipo == "bug") corpo.put("bug", true)   // os megas saíram, mas a Vodacom mostrou erro: o bot não conta a transferência
             if (tipo == "aviso") corpo.put("texto", item.optString("motivo"))
 
             val caminho = when (tipo) {
                 "falha" -> "/falha"
+                "limite" -> "/limite-atingido"      // o SIM atingiu o limite: o bot põe-no a 0 e usa o outro SIM
                 "saldo" -> "/fone/${telefone(ctx)}/saldo"
                 "forn" -> "/fone/${telefone(ctx)}/fornecimento"
                 "aviso" -> "/fone/${telefone(ctx)}/aviso"   // só avisa o grupo admin; não mexe no pedido

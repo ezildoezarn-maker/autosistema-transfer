@@ -310,7 +310,18 @@ class TransferService : Service() {
                 }
             }
 
-            when (r.tipo) {
+            // 🚦 Limite de envios do SIM atingido: nada saiu. Não é falha: o bot põe o limite deste SIM a 0 e manda o pedido pelo outro cartão.
+            val limiteHit = !bug && (r.tipo == Tipo.FALHA || r.tipo == Tipo.INCERTO) && Prefs.get(ctx, "detetarLimite", "1") != "0" && Engine.limiteAtingido(ctx, r.texto)
+            if (limiteHit) {
+                Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "aviso", "Limite atingido no ${p.sim}: ${r.texto}", "pendente")
+                Bot.agendar(ctx, "limite", p, r.texto)
+                Voz.falar(ctx, "Limite atingido no ${p.sim}. A mudar de cartão")
+                Reg.log(ctx, "🚦 ${p.pedidoId}: limite atingido no ${p.sim} (${r.texto.replace("\n", " ").take(120)}). Não é falha: avisei o bot para pôr o limite a 0 e usar o outro SIM.")
+                Prefs.set(ctx, "ultimoResultado", "🚦 ${p.pedidoId} · limite do ${p.sim} atingido → outro SIM")
+            }
+
+            when (if (limiteHit) null else r.tipo) {
+                null -> {}   // limite atingido: já tratado acima (não é falha)
                 Tipo.OK -> {
                     Hist.add(ctx, p.pedidoId, p.numero, p.mb, p.sim, p.cliente, "ok", r.texto, "pendente")
                     Bot.agendar(ctx, if (bug) "bug" else "finalizado", p, "")

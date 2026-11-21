@@ -128,13 +128,20 @@ object Engine {
         }
     }
 
+    /** O USSD recusou por limite de envios do SIM ("Atingiste o limite...")? Nada saiu, por isso o pedido pode ir para o outro SIM. */
+    fun limiteAtingido(ctx: Context, texto: String): Boolean {
+        val t = Txt.norm(texto)
+        if (Txt.lista(Prefs.get(ctx, "palavrasLimite", "")).any { t.contains(it) }) return true
+        return t.contains("limite") && listOf("atingi", "excedeu", "exced", "esgot", "diario", "maximo", "diaria").any { t.contains(it) }
+    }
+
     /** Executa e, se o USSD travou ANTES de enviar o passo final, recomeça do zero (até "tentativas"). */
     fun executarComRepeticao(ctx: Context, p: Pedido): Resultado {
         val max = (Prefs.get(ctx, "tentativas", Def.TENTATIVAS).trim().toIntOrNull() ?: 2).coerceIn(1, 3)
         val inicio = System.currentTimeMillis()
         var n = 1
         var r = executar(ctx, p, false)
-        while (r.tipo == Tipo.FALHA && r.repetir && n < max && System.currentTimeMillis() - inicio < 100_000L) {
+        while (r.tipo == Tipo.FALHA && r.repetir && !limiteAtingido(ctx, r.texto) && n < max && System.currentTimeMillis() - inicio < 100_000L) {
             Reg.log(ctx, "🔁 ${p.pedidoId}: travou antes de enviar (${r.texto.replace("\n", " ").take(90)}). A recomeçar, tentativa ${n + 1}/$max")
             Thread.sleep(3000)
             n++
