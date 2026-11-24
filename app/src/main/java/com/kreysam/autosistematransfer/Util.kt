@@ -43,6 +43,7 @@ object Def {
     const val PASSOS_MENSAL = "5\n{opcao}\n2\n2\n{numero}\n1"
     // custo em crédito = nº da opção no menu (uma por linha). Semanal e mensal são os dos ecrãs do USSD.
     // 💳 Enviar SALDO (crédito) a um número: *111# → 11 (Serviços) → 4 (Transferir Crédito) → "valor ESPAÇO número"
+    const val LIMITE = "limite atingido\natingiste limite\natingiste limite de 10 transferencias diarias"
     const val CODIGO_ENVSALDO = "*111#"
     const val PASSOS_ENVSALDO = "11\n4\n{valor} {numero}"
     const val OK_ENVSALDO = "sucesso\nefectuad\nefetuad\nconcluid\ntransferiste\ntransferido\nenviaste\nrealizad\nrecebeu"

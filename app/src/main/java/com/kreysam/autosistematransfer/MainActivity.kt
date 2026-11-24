@@ -308,7 +308,7 @@ class MainActivity : Activity() {
                 .put("tabelaMensal", Prefs.get(c, "tabelaMensal", Def.TABELA_MENSAL))
                 .put("palavrasOkPlano", Prefs.get(c, "palavrasOkPlano"))
                 .put("palavrasBug", Prefs.get(c, "palavrasBug", Def.BUG))
-                .put("palavrasLimite", Prefs.get(c, "palavrasLimite", ""))
+                .put("palavrasLimite", Prefs.get(c, "palavrasLimite", "").ifBlank { Def.LIMITE })
                 .put("codigoEnvSaldo", Prefs.get(c, "codigoEnvSaldo", Def.CODIGO_ENVSALDO))
                 .put("passosEnvSaldo", Prefs.get(c, "passosEnvSaldo", Def.PASSOS_ENVSALDO))
                 .put("palavrasOkEnvSaldo", Prefs.get(c, "palavrasOkEnvSaldo", Def.OK_ENVSALDO))

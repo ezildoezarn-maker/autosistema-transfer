@@ -131,7 +131,7 @@ object Engine {
     /** O USSD recusou por limite de envios do SIM ("Atingiste o limite...")? Nada saiu, por isso o pedido pode ir para o outro SIM. */
     fun limiteAtingido(ctx: Context, texto: String): Boolean {
         val t = Txt.norm(texto)
-        if (Txt.lista(Prefs.get(ctx, "palavrasLimite", "")).any { t.contains(it) }) return true
+        if (Txt.lista(Prefs.get(ctx, "palavrasLimite", "").ifBlank { Def.LIMITE }).any { t.contains(it) }) return true
         return t.contains("limite") && listOf("atingi", "excedeu", "exced", "esgot", "diario", "maximo", "diaria").any { t.contains(it) }
     }
 
