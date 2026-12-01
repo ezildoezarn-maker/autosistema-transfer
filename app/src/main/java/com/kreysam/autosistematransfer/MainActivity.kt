@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Migra.correr(applicationContext)
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -108,7 +109,7 @@ class MainActivity : Activity() {
     }
 
     private val chaves = listOf(
-        "servidor", "token", "telefone", "intervalo", "codigo", "codigoDireto",
+        "servidor", "token", "telefone", "intervalo", "codigo", "codigoMB", "codigoDireto",
         "passosSim1", "passosSim2", "palavrasOk", "palavrasErro", "timeout",
         "lerSaldoApos", "labelSaldo", "exigirSaldo", "tentativas", "saldoBaixo", "voz", "ussdNum1", "ussdNum2", "passosNum1", "passosNum2", "cobrirUssd", "ussdSaldo1", "ussdSaldo2", "passosSaldo1", "passosSaldo2",
         "passosSemanal", "passosMensal", "tabelaSemanal", "tabelaMensal", "palavrasOkPlano", "palavrasBug", "codigoEnvSaldo", "passosEnvSaldo", "palavrasOkEnvSaldo", "palavrasLimite"
@@ -280,6 +281,7 @@ class MainActivity : Activity() {
                 .put("telefone", Prefs.get(c, "telefone", Def.TELEFONE))
                 .put("intervalo", Prefs.get(c, "intervalo", Def.INTERVALO))
                 .put("codigo", Prefs.get(c, "codigo", Def.CODIGO))
+                .put("codigoMB", Prefs.get(c, "codigoMB", Def.CODIGO_MB))
                 .put("codigoDireto", Prefs.get(c, "codigoDireto"))
                 .put("passosSim1", Prefs.get(c, "passosSim1", Def.PASSOS))
                 .put("passosSim2", Prefs.get(c, "passosSim2", Def.PASSOS_SIM2))

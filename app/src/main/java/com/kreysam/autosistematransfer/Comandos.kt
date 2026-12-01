@@ -67,7 +67,7 @@ object Comandos {
             Reg.log(ctx, "🔍 $sim: a consultar os MB com $codigo")
             val capa = Capa.mostrar(ctx)
             val (v, ultimo) = try {
-                Engine.consultaInterativa(ctx, codigo, passos, slot, 30L) { Engine.saldoMB(it, antes)?.toString() }
+                Engine.consultaInterativa(ctx, codigo, passos, slot, 30L, true) { Engine.saldoMB(it, antes)?.toString() }
             } finally {
                 Capa.esconder(ctx, capa)
             }

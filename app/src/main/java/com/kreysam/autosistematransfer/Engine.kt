@@ -85,7 +85,7 @@ object Engine {
         val opcao = if (plano) (opcaoPlano(ctx, p) ?: "") else ""
         val saldoEnv = p.plano == "saldo"
         val subst = { s: String -> s.replace("{numero}", p.numero).replace("{mb}", p.mb).replace("{opcao}", opcao).replace("{valor}", p.custo) }
-        val codigo = subst(if (saldoEnv) Prefs.get(ctx, "codigoEnvSaldo", Def.CODIGO_ENVSALDO).trim() else Prefs.get(ctx, "codigo", Def.CODIGO).trim())
+        val codigo = subst(if (saldoEnv) Prefs.get(ctx, "codigoEnvSaldo", Def.CODIGO_ENVSALDO).trim() else if (plano) Prefs.get(ctx, "codigo", Def.CODIGO).trim() else Prefs.get(ctx, "codigoMB", Def.CODIGO_MB).trim())
         val direto = if (plano) "" else subst(Prefs.get(ctx, "codigoDireto").trim())
         val brutos = if (saldoEnv) {
             Prefs.get(ctx, "passosEnvSaldo", Def.PASSOS_ENVSALDO)
@@ -206,6 +206,7 @@ object Engine {
      */
     fun consultaInterativa(
         ctx: Context, codigo: String, passos: List<String>, slot: Int, esperaS: Long,
+        soNoFim: Boolean = false,
         procura: (String) -> String?
     ): Pair<String?, String> {
         val svc = UssdAccessibilityService.instance
@@ -246,7 +247,7 @@ object Engine {
 
                 ultimoTexto = d.texto
                 Reg.log(ctx, "📟 USSD consulta (${d.pacote}): ${d.texto.replace("\n", " ").take(200)}")
-                val achado = procura(d.texto)
+                val achado = if (soNoFim && idx < passos.size && d.input != null) null else procura(d.texto)
                 if (achado != null) {
                     svc.fechar(d)
                     Thread.sleep(500)

@@ -101,7 +101,7 @@ small{color:var(--mut)}
     <h2>Números dos SIMs</h2>
     <div id="numeros" class="mu">Ainda não consultado.</div>
     <button class="s" onclick="A('consultarNumeros');setTimeout(ref,1500)">🔍 Consultar números</button>
-    <div class="mu" style="font-size:12px;margin-top:6px">Também consulta sozinho quando troca um cartão SIM.</div>
+    <div class="mu" style="font-size:12px;margin-top:6px">Só consulta quando carrega aqui ou quando alguém usa o comando no bot.</div>
   </div>
 
   <div class="card">
@@ -275,7 +275,9 @@ small{color:var(--mut)}
       <div class="mu" style="font-size:13px">Só mude isto se souber o que faz. Um erro aqui pode enviar megas para o número errado.</div>
       <button class="s" onclick="tg('avanc')">Mostrar / esconder</button>
       <div id="avanc" style="display:none">
-        <label>Código a marcar</label>
+        <label>Código para enviar MB (menu novo da Vodacom)</label>
+        <input id="codigoMB" autocapitalize="off">
+        <label>Código dos planos semanal/mensal</label>
         <input id="codigo" autocapitalize="off">
         <label>Modo direto (opcional; deixe vazio no modo normal)</label>
         <input id="codigoDireto" autocapitalize="off">
@@ -391,7 +393,7 @@ small{color:var(--mut)}
 </nav>
 
 <script>
-var CH=["servidor","token","telefone","intervalo","codigo","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo","voz","ussdNum1","ussdNum2","passosNum1","passosNum2","cobrirUssd","ussdSaldo1","ussdSaldo2","passosSaldo1","passosSaldo2","passosSemanal","passosMensal","tabelaSemanal","tabelaMensal","palavrasOkPlano","palavrasBug","codigoEnvSaldo","passosEnvSaldo","palavrasOkEnvSaldo","palavrasLimite"];
+var CH=["servidor","token","telefone","intervalo","codigo","codigoMB","codigoDireto","passosSim1","passosSim2","palavrasOk","palavrasErro","timeout","lerSaldoApos","labelSaldo","exigirSaldo","tentativas","saldoBaixo","voz","ussdNum1","ussdNum2","passosNum1","passosNum2","cobrirUssd","ussdSaldo1","ussdSaldo2","passosSaldo1","passosSaldo2","passosSemanal","passosMensal","tabelaSemanal","tabelaMensal","palavrasOkPlano","palavrasBug","codigoEnvSaldo","passosEnvSaldo","palavrasOkEnvSaldo","palavrasLimite"];
 var tab="painel",filtro="todos",S={},carregada=false;
 function A(m){try{var a=[].slice.call(arguments,1);return Android[m].apply(Android,a)}catch(e){return ""}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}

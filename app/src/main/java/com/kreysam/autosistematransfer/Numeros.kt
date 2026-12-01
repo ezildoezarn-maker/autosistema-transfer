@@ -7,7 +7,7 @@ import android.telephony.SubscriptionManager
 import org.json.JSONObject
 
 /**
- * Número de cada SIM: consulta (API do Android e/ou USSD configurável) e deteção automática de troca de cartão.
+ * Número de cada SIM: consulta (API do Android e/ou USSD configurável). Só consulta quando alguém pede (comando).
  */
 object Numeros {
 
@@ -145,47 +145,5 @@ object Numeros {
                 ocupado = false
             }
         }.start()
-    }
-
-    private fun assinatura(s: SubscriptionInfo?): String =
-        if (s == null) "" else "${s.subscriptionId}:${s.carrierName ?: ""}"
-
-    /** Chamado a cada volta do serviço: se um cartão foi trocado, consulta o número desse SIM. */
-    fun verificarTroca(ctx: Context) {
-        try {
-            if (!Ussd.temEstado(ctx)) return
-            val subs = Ussd.subs(ctx)
-            for (slot in 0..1) {
-                val atual = assinatura(subs.getOrNull(slot))
-                val chave = "simSig$slot"
-                val antes = Prefs.get(ctx, chave, "?")
-                if (antes == "?") {                 // primeira vez: só memoriza
-                    Prefs.set(ctx, chave, atual)
-                    continue
-                }
-                if (atual == antes) continue
-                Prefs.set(ctx, chave, atual)
-                val sim = "SIM${slot + 1}"
-                if (atual.isEmpty()) {
-                    limpar(ctx, sim)
-                    Reg.log(ctx, "📵 $sim: cartão retirado")
-                    Avisos.mostrar(ctx, "$sim retirado", "O cartão do $sim foi retirado.")
-                    continue
-                }
-                Reg.log(ctx, "🔄 $sim mudou de cartão: vou consultar o número")
-                Avisos.mostrar(ctx, "$sim mudou", "Detetei outro cartão no $sim. A consultar o número…")
-                Thread {
-                    try {
-                        Thread.sleep(12_000)        // dá tempo ao cartão para apanhar rede
-                        val n = consultar(ctx, slot)
-                        if (n != null) Avisos.mostrar(ctx, "Número do $sim", "O $sim tem o número $n.")
-                        else Avisos.mostrar(ctx, "Número do $sim", "Não consegui descobrir o número do $sim. Configure o USSD em Definições → Consultar número.")
-                    } catch (e: Exception) {
-                        Reg.log(ctx, "Erro ao consultar o $sim: ${e.message}")
-                    }
-                }.start()
-            }
-        } catch (e: Exception) {
-        }
     }
 }

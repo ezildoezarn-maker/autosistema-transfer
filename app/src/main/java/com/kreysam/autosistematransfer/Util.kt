@@ -30,11 +30,14 @@ object Prefs {
 object Def {
     const val TELEFONE = "3"
     const val INTERVALO = "1"
-    const val CODIGO = "*162#"
-    const val PASSOS = "8\n2\n{mb}\n{numero}\nOk"
+    const val CODIGO = "*162#"          // planos semanal/mensal (continuam por aqui)
+    // 📲 Envio de MB (Vodacom, menu novo): *111# → 5 → 7 → 2 → (ecrã com os MB disponíveis) → MB → número → Ok
+    const val CODIGO_MB = "*111#"
+    const val PASSOS_ANTIGO = "8\n2\n{mb}\n{numero}\nOk"
+    const val PASSOS = "5\n7\n2\n{mb}\n{numero}\nOk"
     const val PASSOS_SIM2 = PASSOS
     const val TIMEOUT = "50"
-    const val LER_APOS = "2"      // depois de enviar este nº de respostas, o ecrã mostra os MB disponíveis (0 = não verificar)
+    const val LER_APOS = "3"      // depois de enviar este nº de respostas, o ecrã mostra os MB disponíveis (0 = não verificar)
     const val TENTATIVAS = "2"
     // 📅 Planos (pacote semanal/mensal pago com crédito). *162# → 4 (semanal) ou 5 (mensal) → pacote → 2 (crédito) → 2 (outro número) → número → 1 (confirmar)
     // resposta final da Vodacom quando o pacote do plano foi ativado: "O numero ... recebeu uma oferta de dados semanal com 3482MB validos ate ..."
@@ -58,17 +61,39 @@ object Def {
 
     /** Tudo o que o dono já usa: um telefone novo/instalação nova já vem assim. Só servidor, token, nº do telefone e PIN ficam por preencher. */
     val PADRAO: Map<String, String> = mapOf(
-        "intervalo" to INTERVALO, "codigo" to CODIGO,
+        "intervalo" to INTERVALO, "codigo" to CODIGO, "codigoMB" to CODIGO_MB,
         "passosSim1" to PASSOS, "passosSim2" to PASSOS_SIM2,
         "palavrasOk" to OK, "palavrasErro" to ERRO, "palavrasBug" to BUG, "palavrasOkPlano" to OK_PLANO,
         "timeout" to TIMEOUT, "lerSaldoApos" to LER_APOS, "exigirSaldo" to "0", "tentativas" to TENTATIVAS,
         "saldoBaixo" to "850", "voz" to "1", "cobrirUssd" to "1",
-        "ussdSaldo1" to "*155#", "passosSaldo1" to "5\n1", "ussdSaldo2" to "*100#",
+        "ussdSaldo1" to "*111#", "passosSaldo1" to "5\n7\n2", "ussdSaldo2" to "*111#", "passosSaldo2" to "5\n7\n2",
         "ussdNum1" to "*125#", "ussdNum2" to "*111#", "passosNum2" to "11\n8\n1",
         "passosSemanal" to PASSOS_SEMANAL, "passosMensal" to PASSOS_MENSAL,
         "tabelaSemanal" to TABELA_SEMANAL, "tabelaMensal" to TABELA_MENSAL,
         "codigoEnvSaldo" to CODIGO_ENVSALDO, "passosEnvSaldo" to PASSOS_ENVSALDO, "palavrasOkEnvSaldo" to OK_ENVSALDO
     )
+}
+
+/** Atualização de definições: troca para o menu novo SÓ o que ainda estiver com o valor de fábrica antigo (o que o dono mudou fica). */
+object Migra {
+    fun correr(ctx: Context) {
+        try {
+            val sp = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
+            if (sp.getString("defVer", "") == "2") return
+            fun troca(k: String, antigos: List<String>, novo: String) {
+                val v = sp.getString(k, null) ?: return
+                if (antigos.any { it == v.trim() }) sp.edit().putString(k, novo).apply()
+            }
+            troca("passosSim1", listOf(Def.PASSOS_ANTIGO), Def.PASSOS)
+            troca("passosSim2", listOf(Def.PASSOS_ANTIGO), Def.PASSOS)
+            troca("lerSaldoApos", listOf("2"), Def.LER_APOS)
+            troca("ussdSaldo1", listOf("*155#"), "*111#")
+            troca("ussdSaldo2", listOf("*100#"), "*111#")
+            troca("passosSaldo1", listOf("5\n1"), "5\n7\n2")
+            sp.edit().putString("defVer", "2").apply()
+        } catch (e: Exception) {
+        }
+    }
 }
 
 /** Estado em memória (só para mostrar no ecrã). */
