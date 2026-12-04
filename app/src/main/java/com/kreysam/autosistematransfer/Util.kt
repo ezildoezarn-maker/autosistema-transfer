@@ -56,7 +56,9 @@ object Def {
     // Comparação sem maiúsculas e sem acentos. Basta UMA palavra aparecer.
     const val OK = "sucesso\nsuccess\nefectuad\nefetuad\nconcluid\ntransferiste\nenviaste\nfoi enviado\nrealizada\nválido por"
     // Texto do bug da Vodacom (os megas SAEM mas o ecrã diz que não): uma frase por linha, sem acentos/maiúsculas.
-    const val BUG = "transferencia de megas nao permitida\ntranferencia de megas nao permitida\ntens que ficar com um minimo"
+    // (português e inglês: às vezes a Vodacom mostra a mensagem em inglês)
+    const val BUG_EN = "data transfer not allowed\ntransfer of data not allowed\nmegabyte transfer not allowed\nmb transfer not allowed\nmust keep a minimum\nkeep a minimum of"
+    const val BUG = "transferencia de megas nao permitida\ntranferencia de megas nao permitida\ntens que ficar com um minimo\n" + BUG_EN
     const val ERRO = "insuficiente\nfalhou\nfalha\nerro\ninvalid\nincorrect\nincorret\nnao foi possivel\nnao e possivel\nexcedeu\nindisponivel\ntente novamente\nfailed\nerror\nnao tem\nnao autorizado\nrecusad\nrejeitad"
 
     /** Tudo o que o dono já usa: um telefone novo/instalação nova já vem assim. Só servidor, token, nº do telefone e PIN ficam por preencher. */
@@ -66,8 +68,10 @@ object Def {
         "palavrasOk" to OK, "palavrasErro" to ERRO, "palavrasBug" to BUG, "palavrasOkPlano" to OK_PLANO,
         "timeout" to TIMEOUT, "lerSaldoApos" to LER_APOS, "exigirSaldo" to "0", "tentativas" to TENTATIVAS,
         "saldoBaixo" to "850", "voz" to "1", "cobrirUssd" to "1",
-        "ussdSaldo1" to "*111#", "passosSaldo1" to "5\n7\n2", "ussdSaldo2" to "*111#", "passosSaldo2" to "5\n7\n2",
-        "ussdNum1" to "*125#", "ussdNum2" to "*111#", "passosNum2" to "11\n8\n1",
+        // 🔍 Consultar MB: *100# (uma resposta só, sem menu). Consultar número: *111# → 11 → 8 → 1.
+        "ussdSaldo1" to "*100#", "passosSaldo1" to "", "ussdSaldo2" to "*100#", "passosSaldo2" to "",
+        "ussdNum1" to "*111#", "passosNum1" to "11\n8\n1", "ussdNum2" to "*111#", "passosNum2" to "11\n8\n1",
+        "esperaSims" to "5",      // segundos a esperar entre a consulta de um SIM e a do outro
         "passosSemanal" to PASSOS_SEMANAL, "passosMensal" to PASSOS_MENSAL,
         "tabelaSemanal" to TABELA_SEMANAL, "tabelaMensal" to TABELA_MENSAL,
         "codigoEnvSaldo" to CODIGO_ENVSALDO, "passosEnvSaldo" to PASSOS_ENVSALDO, "palavrasOkEnvSaldo" to OK_ENVSALDO
@@ -79,18 +83,29 @@ object Migra {
     fun correr(ctx: Context) {
         try {
             val sp = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
-            if (sp.getString("defVer", "") == "2") return
+            val ver = sp.getString("defVer", "") ?: ""
+            if (ver == "3") return
             fun troca(k: String, antigos: List<String>, novo: String) {
                 val v = sp.getString(k, null) ?: return
                 if (antigos.any { it == v.trim() }) sp.edit().putString(k, novo).apply()
             }
-            troca("passosSim1", listOf(Def.PASSOS_ANTIGO), Def.PASSOS)
-            troca("passosSim2", listOf(Def.PASSOS_ANTIGO), Def.PASSOS)
-            troca("lerSaldoApos", listOf("2"), Def.LER_APOS)
-            troca("ussdSaldo1", listOf("*155#"), "*111#")
-            troca("ussdSaldo2", listOf("*100#"), "*111#")
-            troca("passosSaldo1", listOf("5\n1"), "5\n7\n2")
-            sp.edit().putString("defVer", "2").apply()
+            if (ver != "2") {
+                troca("passosSim1", listOf(Def.PASSOS_ANTIGO), Def.PASSOS)
+                troca("passosSim2", listOf(Def.PASSOS_ANTIGO), Def.PASSOS)
+                troca("lerSaldoApos", listOf("2"), Def.LER_APOS)
+            }
+            // v3: consultar MB = *100#; consultar número = *111# → 11 → 8 → 1; bug da Vodacom também em inglês
+            for (n in listOf("1", "2")) {
+                troca("ussdSaldo$n", listOf("*111#", "*155#", "*100#"), "*100#")
+                troca("passosSaldo$n", listOf("5\n7\n2", "5\n1"), "")
+            }
+            troca("ussdNum1", listOf("*125#"), "*111#")
+            troca("passosNum1", listOf(""), "11\n8\n1")
+            val bug = sp.getString("palavrasBug", null)
+            if (bug != null && !bug.contains("must keep a minimum")) {
+                sp.edit().putString("palavrasBug", bug.trimEnd() + "\n" + Def.BUG_EN).apply()
+            }
+            sp.edit().putString("defVer", "3").apply()
         } catch (e: Exception) {
         }
     }

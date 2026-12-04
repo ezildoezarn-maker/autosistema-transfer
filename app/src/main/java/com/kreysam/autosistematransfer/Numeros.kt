@@ -138,7 +138,10 @@ object Numeros {
         ocupado = true
         Thread {
             try {
-                for (slot in 0..1) consultar(ctx, slot)
+                for (slot in 0..1) {
+                    if (slot == 1) Comandos.pausaEntreSims(ctx)
+                    consultar(ctx, slot)
+                }
             } catch (e: Exception) {
                 Reg.log(ctx, "Erro ao consultar números: ${e.message}")
             } finally {

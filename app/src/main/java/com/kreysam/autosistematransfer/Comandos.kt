@@ -16,12 +16,18 @@ object Comandos {
                     when (t) {
                         "numero" -> {
                             Reg.log(ctx, "🛰️ Painel pediu: consultar números")
-                            for (slot in 0..1) Numeros.consultar(ctx, slot)
+                            for (slot in 0..1) {
+                                if (slot == 1) pausaEntreSims(ctx)
+                                Numeros.consultar(ctx, slot)
+                            }
                             Bot.enviarNumeros(ctx)
                         }
                         "saldo" -> {
                             Reg.log(ctx, "🛰️ Painel pediu: consultar MB")
-                            for (slot in 0..1) consultarSaldo(ctx, slot)
+                            for (slot in 0..1) {
+                                if (slot == 1) pausaEntreSims(ctx)
+                                consultarSaldo(ctx, slot)
+                            }
                             Bot.enviarSaida(ctx)
                         }
                     }
@@ -32,6 +38,20 @@ object Comandos {
                 ocupado = false
             }
         }.start()
+    }
+
+    /** Espera uns segundos entre consultar um SIM e o outro (se juntos, o USSD do 2.º demora a trazer os dados). Só espera se os dois SIMs existem. */
+    fun pausaEntreSims(ctx: Context) {
+        try {
+            val subs = Ussd.subs(ctx)
+            if (subs.getOrNull(0) == null || subs.getOrNull(1) == null) return
+            val s = (Prefs.get(ctx, "esperaSims", "5").trim().toLongOrNull() ?: 5L).coerceIn(0L, 30L)
+            if (s > 0L) {
+                Reg.log(ctx, "⏳ A esperar ${s}s antes de consultar o outro SIM")
+                Thread.sleep(s * 1000L)
+            }
+        } catch (e: Exception) {
+        }
     }
 
     /** 📦 O painel mandou fornecer MB a uma lista de números: "forn:SIM1:512:841111111,842222222". */
