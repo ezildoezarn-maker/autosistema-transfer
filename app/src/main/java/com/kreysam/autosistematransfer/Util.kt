@@ -84,16 +84,17 @@ object Migra {
         try {
             val sp = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
             val ver = sp.getString("defVer", "") ?: ""
-            if (ver == "3") return
+            if (ver == "4") return
             fun troca(k: String, antigos: List<String>, novo: String) {
                 val v = sp.getString(k, null) ?: return
                 if (antigos.any { it == v.trim() }) sp.edit().putString(k, novo).apply()
             }
-            if (ver != "2") {
+            if (ver != "2" && ver != "3") {
                 troca("passosSim1", listOf(Def.PASSOS_ANTIGO), Def.PASSOS)
                 troca("passosSim2", listOf(Def.PASSOS_ANTIGO), Def.PASSOS)
                 troca("lerSaldoApos", listOf("2"), Def.LER_APOS)
             }
+            if (ver != "3") {
             // v3: consultar MB = *100#; consultar número = *111# → 11 → 8 → 1; bug da Vodacom também em inglês
             for (n in listOf("1", "2")) {
                 troca("ussdSaldo$n", listOf("*111#", "*155#", "*100#"), "*100#")
@@ -105,7 +106,10 @@ object Migra {
             if (bug != null && !bug.contains("must keep a minimum")) {
                 sp.edit().putString("palavrasBug", bug.trimEnd() + "\n" + Def.BUG_EN).apply()
             }
-            sp.edit().putString("defVer", "3").apply()
+            }
+            // v4: planos semanal/mensal = *162# (ficou *111# por engano)
+            troca("codigo", listOf("*111#"), "*162#")
+            sp.edit().putString("defVer", "4").apply()
         } catch (e: Exception) {
         }
     }
@@ -164,12 +168,37 @@ object Saldo {
     }
 }
 
-/** Fala os resultados em voz alta (o telefone anuncia cada pedido). */
+/** Fala os resultados em voz alta (o telefone anuncia cada pedido). Sempre em português. */
 object Voz {
     private var tts: android.speech.tts.TextToSpeech? = null
     @Volatile private var pronto = false
     private var pendente: String? = null
     private val lock = Any()
+    private val PT = listOf(Locale("pt", "PT"), Locale("pt", "MZ"), Locale("pt", "BR"), Locale("pt"))
+
+    /** Põe o motor em português (língua e, se existir, uma voz portuguesa). Nunca cai para inglês. */
+    private fun poerPt(t: android.speech.tts.TextToSpeech): Boolean {
+        var ok = false
+        for (loc in PT) {
+            val r = try { t.setLanguage(loc) } catch (e: Exception) { android.speech.tts.TextToSpeech.ERROR }
+            if (r >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) { ok = true; break }
+        }
+        try {
+            val v = t.voices?.filter { it.locale.language == "pt" && !it.isNetworkConnectionRequired }
+                ?.sortedBy { if (it.locale.country == "PT") 0 else if (it.locale.country == "MZ") 1 else 2 }?.firstOrNull()
+            if (v != null) { t.voice = v; ok = true }
+        } catch (e: Exception) {
+        }
+        return ok
+    }
+
+    private fun dizer(ctx: Context, t: android.speech.tts.TextToSpeech, texto: String) {
+        if (!poerPt(t)) {
+            Reg.log(ctx, "🔇 Voz: o telefone não tem voz em português. Definições → Idioma → Síntese de voz → Google → Instalar dados de voz → Português")
+            return   // melhor calar do que falar em inglês
+        }
+        t.speak(texto, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "v" + System.nanoTime())
+    }
 
     fun falar(ctx: Context, texto: String) {
         if (Prefs.get(ctx, "voz", "1") == "0") return
@@ -177,22 +206,22 @@ object Voz {
             synchronized(lock) {
                 if (tts == null) {
                     pendente = texto
-                    tts = android.speech.tts.TextToSpeech(ctx.applicationContext) { st ->
+                    val ouvir = android.speech.tts.TextToSpeech.OnInitListener { st ->
                         if (st == android.speech.tts.TextToSpeech.SUCCESS) {
                             val t = tts
                             if (t != null) {
-                                val r = t.setLanguage(Locale("pt", "PT"))
-                                if (r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
-                                    t.setLanguage(Locale.getDefault())
-                                }
                                 pronto = true
                                 val p = synchronized(lock) { val x = pendente; pendente = null; x }
-                                if (p != null) t.speak(p, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "v" + System.nanoTime())
+                                if (p != null) dizer(ctx.applicationContext, t, p)
                             }
                         }
                     }
+                    // prefere a Síntese de fala da Google; se não estiver instalada usa a do telefone
+                    val google = try { ctx.packageManager.getPackageInfo("com.google.android.tts", 0); true } catch (e: Exception) { false }
+                    tts = if (google) android.speech.tts.TextToSpeech(ctx.applicationContext, ouvir, "com.google.android.tts")
+                          else android.speech.tts.TextToSpeech(ctx.applicationContext, ouvir)
                 } else if (pronto) {
-                    tts?.speak(texto, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "v" + System.nanoTime())
+                    tts?.let { dizer(ctx.applicationContext, it, texto) }
                 } else {
                     pendente = texto
                 }
