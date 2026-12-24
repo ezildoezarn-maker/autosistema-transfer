@@ -123,6 +123,13 @@ class MainActivity : Activity() {
     inner class Bridge {
 
         @JavascriptInterface
+        fun abrirMonitor() {
+            runOnUiThread {
+                startActivity(Intent(this@MainActivity, com.kreysam.autosistematransfer.monitor.MonitorActivity::class.java))
+            }
+        }
+
+        @JavascriptInterface
         fun getStatus(): String {
             val c = this@MainActivity
             garantirServico()
