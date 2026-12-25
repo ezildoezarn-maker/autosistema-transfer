@@ -34,6 +34,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (!Licenca.ativa(this)) startActivity(Intent(this, AtivarActivity::class.java))
         aplicarTela()
         garantirServico()
     }
@@ -121,6 +122,13 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+
+        @JavascriptInterface
+        fun abrirMonitor() {
+            runOnUiThread {
+                startActivity(Intent(this@MainActivity, com.kreysam.autosistematransfer.monitor.MonitorActivity::class.java))
+            }
+        }
 
         @JavascriptInterface
         fun getStatus(): String {
@@ -243,6 +251,7 @@ class MainActivity : Activity() {
         /** Fornecimento: MB a vários números, sem passar pelo bot. Devolve "ok" ou o motivo. */
         @JavascriptInterface
         fun fornecer(sim: String, mb: String, numerosTexto: String): String {
+            if (!Licenca.ativa(this@MainActivity)) return "Aluguer terminado."
             val c = this@MainActivity
             if (Pin.existe(c) && !Pin.aberto) return "Abra as Definições com o PIN primeiro (o fornecimento gasta megas)."
             if (Forn.ativo) return "Já há um fornecimento em curso."
@@ -441,6 +450,7 @@ class MainActivity : Activity() {
         /** Teste manual: corre o fluxo todo mas NUNCA avisa o bot. Com "ensaio" não envia o último passo. */
         @JavascriptInterface
         fun testar(numero: String, mb: String, sim: String, ensaio: Boolean) {
+            if (!Licenca.ativa(this@MainActivity)) return
             val app = this@MainActivity.applicationContext
             val p = Pedido(
                 "TESTE",

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Autosistema Monitor</title>
+<style>
+  :root { --bg:#0F1420; --card:#171F2E; --card2:#1E2838; --accent:#22C55E; --red:#EF4444; --text:#E5E9F0; --muted:#8792A6; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,Roboto,'Segoe UI',sans-serif; padding:20px 16px 40px; }
+  .header { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
+  .logo { width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg,var(--accent),#16A34A); display:flex; align-items:center; justify-content:center; font-size:22px; }
+  .header h1 { font-size:18px; margin:0; } .header p { font-size:12px; color:var(--muted); margin:2px 0 0; }
+  .card { background:var(--card); border-radius:16px; padding:16px; margin-bottom:14px; border:1px solid rgba(255,255,255,.05); }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); margin:0 0 12px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.05); font-size:13px; }
+  .row:last-of-type { border-bottom:none; } .row span:first-child { color:var(--muted); white-space:nowrap; }
+  .row span:last-child { text-align:right; word-break:break-word; }
+  .ok { color:var(--accent); font-weight:600; } .bad { color:var(--red); font-weight:600; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; }
+  input[type=text], textarea, select { width:100%; background:var(--card2); border:1px solid rgba(255,255,255,.08); color:var(--text); padding:12px; border-radius:10px; font-size:14px; margin-bottom:12px; font-family:inherit; }
+  textarea { min-height:80px; resize:vertical; font-family:monospace; font-size:13px; }
+  button { width:100%; padding:13px; border:none; border-radius:10px; font-size:14px; font-weight:600; margin-bottom:10px; }
+  .p { background:var(--accent); color:#06280F; } .s { background:var(--card2); color:var(--text); } .d { background:var(--red); color:#fff; }
+  .dica { font-size:11px; color:var(--muted); line-height:1.5; margin:-4px 0 12px; }
+  .log { font-size:12px; line-height:1.5; padding:6px 0; border-bottom:1px solid rgba(255,255,255,.05); word-break:break-word; }
+  .log b { color:var(--muted); font-weight:500; margin-right:6px; }
+  .tiles { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-bottom:12px; }
+  .tile { background:var(--card2); border-radius:10px; padding:10px 2px; text-align:center; }
+  .tile b { display:block; font-size:18px; } .tile span { font-size:10px; color:var(--muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .chip { width:auto; padding:7px 12px; margin:0; font-size:12px; border-radius:20px; background:var(--card2); color:var(--muted); }
+  .chip.on { background:var(--accent); color:#06280F; }
+  .it { background:var(--card2); border-radius:12px; padding:12px; margin-bottom:10px; border-left:4px solid var(--muted); }
+  .it.enviado { border-color:var(--accent); } .it.recusado { border-color:#F59E0B; } .it.falhado { border-color:var(--red); } .it.pendente { border-color:#60A5FA; }
+  .it .top { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .it .tg { font-weight:700; font-size:12px; margin-bottom:4px; }
+  .it .tx { font-size:13px; line-height:1.4; word-break:break-word; }
+  .it .rs { font-size:11px; color:var(--muted); margin-top:4px; word-break:break-word; }
+  .it button { margin:8px 0 0; padding:9px; font-size:13px; }
+  .toast { position:fixed; bottom:20px; left:16px; right:16px; background:var(--card2); padding:12px 16px; border-radius:10px; text-align:center; font-size:13px; opacity:0; transition:opacity .25s; pointer-events:none; }
+  .toast.show { opacity:1; }
+</style>
+</head>
+<body>
+
+<div class="header"><div class="logo">📩</div><div><h1>Autosistema Monitor</h1><p>SMS M-Pesa / eMola → servidor do bot</p></div></div>
+
+<div class="card">
+  <h2>Estado</h2>
+  <div class="row"><span>Permissão receber SMS</span><span id="st-sms">—</span></div>
+  <div class="row"><span>Permissão enviar SMS</span><span id="st-env-sms">—</span></div>
+  <div class="row"><span>Permissão telefone (SIMs)</span><span id="st-tel">—</span></div>
+  <div class="row"><span>Bateria sem restrição</span><span id="st-bat">—</span></div>
+  <div class="row"><span>Monitor</span><span id="st-ativo">—</span></div>
+  <div class="row"><span>Na fila (por enviar)</span><span id="st-fila">—</span></div>
+  <div class="row"><span>Último envio</span><span id="st-env" style="font-size:12px">—</span></div>
+</div>
+
+<div class="card">
+  <h2>Histórico de pagamentos</h2>
+  <div class="tiles">
+    <div class="tile"><b id="c-tot">0</b><span>Total</span></div>
+    <div class="tile"><b id="c-env" style="color:var(--accent)">0</b><span>Enviados</span></div>
+    <div class="tile"><b id="c-rec" style="color:#F59E0B">0</b><span>Recusados</span></div>
+    <div class="tile"><b id="c-fal" style="color:var(--red)">0</b><span>Falhados</span></div>
+    <div class="tile"><b id="c-pen" style="color:#60A5FA">0</b><span>Pendentes</span></div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div id="lista">—</div>
+  <button class="s" onclick="if(confirm('Apagar o histórico? (a fila de envio não é afetada)')){Android.limparHist();hAnt='';atualizar()}">Limpar histórico</button>
+</div>
+
+<div class="card">
+  <h2>Permissões</h2>
+  <button class="s" onclick="Android.pedirPermissoes()">Pedir permissões (SMS, telefone e notificações)</button>
+  <div class="dica">Se o Android não mostrar o pedido, abra "Info da app" → ⋮ → <b>Permitir definição restrita</b> e volte a tocar no botão acima.</div>
+  <button class="s" onclick="Android.abrirInfoApp()">Abrir info da app</button>
+  <button class="s" onclick="Android.pedirIgnorarBateria()">Ignorar otimização de bateria</button>
+</div>
+
+<div class="card">
+  <h2>Servidor do bot</h2>
+  <label>URL do webhook (completa)</label>
+  <input type="text" id="url" placeholder="http://servidor:porta/caminho">
+  <div class="dica">Pode usar {sms} {remetente} {hora} {timestamp} {device} também na URL (útil se o bot recebe por GET).</div>
+  <label>Método</label>
+  <select id="metodo"><option value="POST">POST</option><option value="GET">GET</option></select>
+  <label>Corpo (só para POST)</label>
+  <textarea id="corpo"></textarea>
+  <div class="dica">Se começar por { ou [ vai como JSON. Caso contrário vai como formulário (a=1&amp;b=2). Os valores são escapados automaticamente.</div>
+  <label>Token (opcional)</label>
+  <input type="text" id="token">
+  <label>Nome do cabeçalho do token</label>
+  <input type="text" id="tokenHeader" placeholder="Authorization">
+  <div class="dica">Com "Authorization" envia "Bearer TOKEN". Com outro nome envia o token tal como está.</div>
+</div>
+
+<div class="card">
+  <h2>Filtros</h2>
+  <label>Remetentes aceites (um por linha)</label>
+  <textarea id="remetentes"></textarea>
+  <div class="dica">Ignora maiúsculas, espaços e hífens. Pode pôr números seus. Vazio = aceita todos.</div>
+  <label>Palavras na mensagem (um por linha)</label>
+  <textarea id="palavras"></textarea>
+  <div class="dica">Basta uma delas aparecer. Vazio = aceita qualquer texto.</div>
+  <button class="p" onclick="guardar()">Guardar configuração</button>
+</div>
+
+<div class="card">
+  <h2>Encaminhar pagamentos por SMS</h2>
+  <label>Número de destino</label>
+  <input type="text" id="fwdNumero" inputmode="tel" placeholder="84xxxxxxx (vazio = não encaminha)">
+  <label>Enviar pelo SIM</label>
+  <select id="fwdSim">
+    <option value="0">Padrão do telemóvel</option>
+    <option value="1">SIM 1</option>
+    <option value="2">SIM 2</option>
+  </select>
+  <div class="dica">Cada pagamento aceite pelos filtros é reenviado por SMS para este número. Não precisa de dados, só de sinal e saldo de SMS no SIM escolhido. Não ponha este número na lista de remetentes aceites (evita ciclos). Toque em "Pedir permissões" para o Android deixar enviar SMS e escolher o SIM.</div>
+  <button class="p" onclick="guardar()">Guardar configuração</button>
+</div>
+
+<div class="card">
+  <h2>Enviar SMS aos clientes (substitui o MacroDroid)</h2>
+  <div class="dica" style="margin-top:0">O bot manda aqui os SMS para os clientes (avisos de expiração, respostas). O app pergunta ao bot, de poucos em poucos segundos, e envia pelo SIM escolhido. Se este app estiver desligado, o bot usa o MacroDroid como reserva.</div>
+  <label>Função deste telefone</label>
+  <select id="funcao" onchange="aplicarFuncao()">
+    <option value="pag">💰 Só pagamentos (telefone de pagamento)</option>
+    <option value="cli">💬 Só atendimento por SMS (telefone do bot)</option>
+    <option value="ambos">💰💬 Pagamentos + atendimento (mesmo telefone)</option>
+  </select>
+  <div class="dica">Escolha e toque em Guardar. Os pagamentos (M-Pesa/eMola) nunca se misturam com os SMS dos clientes. Cada cliente só recebe resposta quando escreve, e no máximo 6 vezes em 10 min.</div>
+  <div class="dica" style="cursor:pointer;text-decoration:underline" onclick="var e=document.getElementById('avanc');e.style.display=e.style.display=='none'?'block':'none'">Opções avançadas ▾</div>
+  <div id="avanc" style="display:none">
+  <label>Receber pagamentos neste telefone (M-Pesa / eMola → servidor)</label>
+  <select id="smsPag"><option value="1">Ligado (telefone de pagamentos)</option><option value="0">Desligado (telefone do bot / atendimento)</option></select>
+  <div class="dica">Telefone de pagamentos: Ligado, e Atendimento e Enviar SMS desligados. Telefone do bot: Pagamentos Desligado, e Atendimento e Enviar SMS ligados.</div>
+  <label>Enviar SMS aos clientes (o bot manda e este telefone envia)</label>
+  <select id="smsAtivo"><option value="0">Desligado</option><option value="1">Ligado</option></select>
+  <label>Endereço do bot (ex.: http://node.modz.ink:25521)</label>
+  <input type="text" id="smsBase" placeholder="http://servidor:porta">
+  <label>Token do bot (WEBHOOK_TOKEN)</label>
+  <input type="text" id="smsToken">
+  <label>Enviar pelo SIM</label>
+  <select id="smsSim"><option value="0">Padrão do telemóvel</option><option value="1">SIM 1</option><option value="2">SIM 2</option></select>
+  <label>Atendimento: mandar ao bot os SMS que os clientes escrevem a este telefone</label>
+  <select id="smsCli"><option value="0">Desligado</option><option value="1">Ligado</option></select>
+  <div class="dica">Com isto ligado, um SMS de um número de cliente (82 a 87) que não seja pagamento vai para o bot (/entrada), que responde. Os pagamentos continuam pelo caminho de sempre.</div>
+  </div>
+  <button class="p" onclick="guardarSms()">Guardar</button>
+  <div id="smsUlt" class="dica">—</div>
+</div>
+
+<div class="card">
+  <h2>Teste de envio</h2>
+  <label>Remetente</label><input type="text" id="tr" value="M-Pesa">
+  <label>Texto do SMS</label><textarea id="ts">Recebeste 10.00MT de 84xxxxxxx. Ref: TESTE</textarea>
+  <button class="p" onclick="testar()">Enviar teste ao servidor</button>
+  <div id="res" style="font-size:13px; word-break:break-word">—</div>
+  <div class="dica" style="margin-top:8px">O teste vai direto ao servidor, sem passar pelos filtros. Grave primeiro a configuração.</div>
+</div>
+
+<div class="card">
+  <h2>Monitor</h2>
+  <button class="p" onclick="Android.iniciar();msg('Monitor ligado')">Ligar monitor</button>
+  <button class="d" onclick="Android.parar();msg('Monitor desligado')">Desligar monitor</button>
+  <button class="s" onclick="Android.limparFila();msg('Fila limpa')">Limpar fila de envio</button>
+</div>
+
+<div class="card">
+  <h2>Registo (últimos 30)</h2>
+  <div id="log">—</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function msg(t){ const e=$('toast'); e.textContent=t; e.classList.add('show'); setTimeout(()=>e.classList.remove('show'),2000); }
+  function flag(id, v, on, off){ const e=$(id); e.textContent = v ? on : off; e.className = v ? 'ok' : 'bad'; }
+
+  function carregar(){
+    try {
+      const c = JSON.parse(Android.getConfig());
+      $('url').value = c.url; $('metodo').value = c.metodo; $('corpo').value = c.corpo;
+      $('token').value = c.token; $('tokenHeader').value = c.tokenHeader;
+      $('remetentes').value = c.remetentes; $('palavras').value = c.palavras;
+    } catch(e) {}
+    try {
+      const m = JSON.parse(Android.getSms());
+      $('smsAtivo').value = m.ativo; $('smsBase').value = m.base; $('smsToken').value = m.token; $('smsSim').value = m.sim; $('smsCli').value = m.cli; $('smsPag').value = m.pag;
+      $('funcao').value = (m.pag != '0' && m.cli == '1') ? 'ambos' : (m.pag == '0' ? 'cli' : 'pag');
+    } catch(e) {}
+    try {
+      const f = JSON.parse(Android.getEncaminhar());
+      $('fwdNumero').value = f.numero;
+      if (f.sims && f.sims[0]) $('fwdSim').options[1].text = f.sims[0];
+      if (f.sims && f.sims[1]) $('fwdSim').options[2].text = f.sims[1];
+      $('fwdSim').value = f.sim;
+    } catch(e) {}
+  }
+  function aplicarFuncao(){
+    const f = $('funcao').value;
+    $('smsPag').value = f == 'cli' ? '0' : '1';
+    $('smsCli').value = f == 'pag' ? '0' : '1';
+    $('smsAtivo').value = f == 'pag' ? '0' : '1';
+  }
+  function guardarSms(){
+    Android.salvarSms($('smsAtivo').value, $('smsBase').value, $('smsToken').value, $('smsSim').value, $('smsCli').value, $('smsPag').value);
+    msg('Guardado ✅');
+  }
+  function guardar(){
+    Android.salvarConfig($('url').value, $('metodo').value, $('corpo').value, $('token').value,
+      $('tokenHeader').value, $('remetentes').value, $('palavras').value);
+    try { Android.salvarEncaminhar($('fwdNumero').value, $('fwdSim').value); } catch(e) {}
+    msg('Guardado ✅');
+  }
+  function testar(){
+    guardar();
+    Android.testarEnvio($('tr').value, $('ts').value);
+  }
+  // ---------- histórico ----------
+  let filtro = 'todos', soHoje = false, hAnt = '';
+  const NOMES = {enviado:'✅ ENVIADO', recusado:'🟠 RECUSADO', falhado:'❌ FALHADO', pendente:'⏳ PENDENTE'};
+  function hojeStr(){ const d=new Date(); return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(); }
+  function dia(t){ const d=new Date(t); return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(); }
+  function fmt(t){ const d=new Date(t), p=n=>(n<10?'0':'')+n; return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+  function chips(){
+    const lista=[['todos','Todos'],['enviado','Enviados'],['recusado','Recusados'],['falhado','Falhados'],['pendente','Pendentes'],['hoje','Hoje']];
+    const box=$('chips'); box.innerHTML='';
+    lista.forEach(([k,n])=>{
+      const b=document.createElement('button'); b.className='chip'+((k==='hoje'?soHoje:filtro===k)?' on':''); b.textContent=n;
+      b.onclick=()=>{ if(k==='hoje') soHoje=!soHoje; else filtro=k; hAnt=''; chips(); atualizar(); };
+      box.appendChild(b);
+    });
+  }
+  function reenviar(id){
+    const r=Android.reenviar(id);
+    msg(r==='ok'?'Reenviado para a fila ✅':r); hAnt=''; atualizar();
+  }
+  function desenharHist(){
+    let h=[]; const raw=Android.getHist();
+    if(raw===hAnt) return; hAnt=raw;
+    try{ h=JSON.parse(raw); }catch(e){}
+    const c={enviado:0,recusado:0,falhado:0,pendente:0};
+    h.forEach(o=>{ if(c[o.st]!==undefined) c[o.st]++; });
+    $('c-tot').textContent=h.length; $('c-env').textContent=c.enviado; $('c-rec').textContent=c.recusado;
+    $('c-fal').textContent=c.falhado; $('c-pen').textContent=c.pendente;
+    const hj=hojeStr();
+    const vis=h.filter(o=>(filtro==='todos'||o.st===filtro)&&(!soHoje||dia(o.t)===hj));
+    const box=$('lista'); box.innerHTML='';
+    if(vis.length===0){ box.textContent='Sem pagamentos aqui ainda.'; return; }
+    vis.forEach(o=>{
+      const d=document.createElement('div'); d.className='it '+o.st;
+      const top=document.createElement('div'); top.className='top';
+      const a=document.createElement('span'); a.textContent=o.r; const b=document.createElement('span'); b.textContent=fmt(o.t);
+      top.appendChild(a); top.appendChild(b); d.appendChild(top);
+      const tg=document.createElement('div'); tg.className='tg'; tg.textContent=(NOMES[o.st]||o.st)+(o.re?' · ↻ reenviado':'');
+      d.appendChild(tg);
+      const tx=document.createElement('div'); tx.className='tx'; tx.textContent=o.s; d.appendChild(tx);
+      if(o.resp){ const rs=document.createElement('div'); rs.className='rs'; rs.textContent='Resposta: '+o.resp; d.appendChild(rs); }
+      if((o.st==='recusado'||o.st==='falhado')&&!o.re){
+        const bt=document.createElement('button'); bt.className='s'; bt.textContent='↻ Reenviar'; bt.onclick=()=>reenviar(o.id); d.appendChild(bt);
+      }
+      box.appendChild(d);
+    });
+  }
+
+  function atualizar(){
+    try {
+      const s = JSON.parse(Android.getStatus());
+      flag('st-sms', s.sms, 'Concedida ✅', 'Em falta ❌');
+      flag('st-env-sms', s.envioSms, 'Concedida ✅', 'Em falta ❌');
+      flag('st-tel', s.telefone, 'Concedida ✅', 'Em falta ❌');
+      flag('st-bat', s.bateria, 'Sim ✅', 'Não ⚠️');
+      flag('st-ativo', s.ativo, 'Ligado ✅', 'Desligado');
+      const f = $('st-fila'); f.textContent = s.pendentes; f.className = s.pendentes > 0 ? 'bad' : 'ok';
+      $('st-env').textContent = s.ultimoEnvio || '—';
+      $('res').textContent = s.ultimoTeste || '—';
+      try { const m = JSON.parse(Android.getSms()); $('smsUlt').textContent = 'Último SMS enviado: ' + (m.ultimo || '—'); } catch(e) {}
+      desenharHist();
+      const log = JSON.parse(Android.getLog());
+      const box = $('log'); box.innerHTML = '';
+      if (log.length === 0) box.textContent = '—';
+      log.forEach(l => {
+        const d = document.createElement('div'); d.className = 'log';
+        const b = document.createElement('b'); b.textContent = l.h;
+        d.appendChild(b); d.appendChild(document.createTextNode(l.m));
+        box.appendChild(d);
+      });
+    } catch(e) {}
+  }
+  carregar(); chips(); atualizar(); setInterval(atualizar, 2000);
+</script>
+</body>
+  </html>

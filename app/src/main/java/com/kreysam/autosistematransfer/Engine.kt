@@ -18,6 +18,7 @@ class Resultado(
 /** Verifica se o telefone está pronto para aceitar pedidos. Se não estiver, o app nem vai buscar pedidos ao bot. */
 object Prontidao {
     fun problema(ctx: Context): String? {
+        if (!Licenca.ativa(ctx)) return "Aluguer terminado"
         if (Bot.base(ctx).isEmpty()) return "Servidor do bot não configurado"
         if (!Ussd.temCall(ctx)) return "Falta a permissão de Telefone"
         if (!Ussd.temEstado(ctx)) return "Falta a permissão Estado do telefone"

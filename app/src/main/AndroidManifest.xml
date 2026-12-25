@@ -15,6 +15,9 @@
     <!-- só pode ser concedida por ADB (ver a Ajuda do app); permite ao app religar sozinho a acessibilidade -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
@@ -70,6 +73,23 @@
         <receiver
             android:name=".BootReceiver"
             android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <activity android:name=".AtivarActivity" android:exported="false" />
+        <!-- Monitor de pagamentos (antigo AUTO_RECEBESTE) -->
+        <activity android:name=".monitor.MonitorActivity" android:exported="false" />
+        <service android:name=".monitor.MonitorService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name=".monitor.SmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".monitor.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />

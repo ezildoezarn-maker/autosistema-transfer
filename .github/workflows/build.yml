@@ -23,6 +23,9 @@ jobs:
       - name: Aceitar licencas do SDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      - name: Confirmar a chave do aluguer
+        run: test -s app/src/main/assets/chave_publica.txt
+
       - name: Compilar APK (debug)
         run: gradle assembleDebug --no-daemon --stacktrace
 
